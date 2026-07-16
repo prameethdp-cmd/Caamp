@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import AppHeader from "@/components/AppHeader";
 import InstallPrompt from "@/components/InstallPrompt";
 import InfoTip from "@/components/InfoTip";
+import ReferralCard from "@/components/ReferralCard";
 import { toast } from "sonner";
 import {
   Users,
@@ -105,6 +106,11 @@ export default function CoachDashboard() {
           {tiles.map((t) => (
             <Tile key={t.key} tile={t} disabled={!activeTeam && t.needsTeam} activeTeamId={activeTeam?.id} />
           ))}
+        </div>
+
+        {/* Referral share */}
+        <div className="mt-6">
+          <ReferralCard />
         </div>
 
         {/* All 12 tiles are now functional */}

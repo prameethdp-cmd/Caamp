@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
+import DemoBanner from "@/components/DemoBanner";
 
 export default function Login() {
   const { login } = useAuth();
@@ -38,7 +39,7 @@ export default function Login() {
           <ArrowLeft size={16} /> Back to site
         </Link>
       </div>
-      <div className="container-app grid min-h-[70vh] place-items-center py-8">
+      <div className="container-app grid min-h-[70vh] place-items-center gap-8 py-8 md:grid-cols-2">
         <div className="w-full max-w-md rounded-3xl border border-[#E1D9C6] bg-white p-8 shadow-soft">
           <h1 className="font-display text-4xl leading-[1.05] tracking-tight">Sign in</h1>
           <p className="mt-2 font-body text-sm text-[#4B5866]">Welcome back. Your session stays active across visits.</p>
@@ -70,10 +71,11 @@ export default function Login() {
             </Link>
           </p>
           <div className="mt-6 rounded-xl border border-dashed border-[#E1D9C6] bg-[#EFEADF] p-3 font-mono text-xs text-[#4B5866]">
-            Demo accounts:<br />
-            coach — admin@caamp.app / Admin123!<br />
-            athlete — athlete@caamp.app / Athlete123!
+            Same demo credentials work for everyone — feel free to share.
           </div>
+        </div>
+        <div className="w-full max-w-md">
+          <DemoBanner onPick={(d) => { setEmail(d.email); setPassword(d.password); toast.info(`${d.role} demo credentials filled — click Sign in`); }} />
         </div>
       </div>
     </div>

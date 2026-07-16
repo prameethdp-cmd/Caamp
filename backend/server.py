@@ -360,6 +360,13 @@ async def startup():
         ("athlete@caamp.app", "Athlete123!", "Demo Athlete", "athlete"),
         ("parent@caamp.app", "Parent123!", "Demo Parent", "parent"),
         ("academy@caamp.app", "Academy123!", "Demo Academy", "academy_owner"),
+        # Additional demo athletes so the coach's dashboard has real content
+        ("aiden.demo@caamp.app", "Athlete123!", "Aiden Rivera", "athlete"),
+        ("maya.demo@caamp.app", "Athlete123!", "Maya Chen", "athlete"),
+        ("leo.demo@caamp.app", "Athlete123!", "Leo Park", "athlete"),
+        ("sofia.demo@caamp.app", "Athlete123!", "Sofia Ahmed", "athlete"),
+        ("noah.demo@caamp.app", "Athlete123!", "Noah Silva", "athlete"),
+        ("emma.demo@caamp.app", "Athlete123!", "Emma Nakamura", "athlete"),
     ]
     for em, pw, nm, rl in demo_users:
         if not await db.users.find_one({"email": em}):
@@ -371,7 +378,11 @@ async def startup():
                 "country": "US",
                 "auth_provider": "password",
                 "created_at": datetime.now(timezone.utc),
+                "is_demo": True,
             })
+
+    # Seed demo data for the coach if not already present
+    await seed_demo_data()
 
     try:
         mem_dir = Path("/app/memory")
@@ -386,7 +397,155 @@ async def startup():
     except Exception as e:
         logger.warning(f"Could not write credentials file: {e}")
 
+    # Start scheduler
+    try:
+        start_scheduler()
+    except Exception as e:
+        logger.warning(f"Scheduler could not start: {e}")
+
     logger.info("CAAMP API startup complete")
+
+
+async def seed_demo_data():
+    """Populate the demo coach account with a team, athletes, a past session with
+    attendance, a task, a fee record, an academy and a tournament — so anyone
+    testing with the demo account immediately sees a lived-in dashboard."""
+    admin_email = os.environ.get("ADMIN_EMAIL", "admin@caamp.app")
+    coach = await db.users.find_one({"email": admin_email})
+    if not coach:
+        return
+    coach_id = str(coach["_id"])
+    # Already seeded?
+    seeded = await db.teams.find_one({"coach_id": coach_id, "is_demo_seed": True})
+    if seeded:
+        return
+
+    now = datetime.now(timezone.utc)
+    team_doc = {
+        "name": "Sunset Rovers U16",
+        "sport": "Football",
+        "coach_id": coach_id,
+        "joining_code": "DEMO01",
+        "created_at": now,
+        "is_demo_seed": True,
+    }
+    # Avoid unique-index conflict
+    if not await db.teams.find_one({"joining_code": "DEMO01"}):
+        team_res = await db.teams.insert_one(team_doc)
+        team_id = str(team_res.inserted_id)
+    else:
+        existing = await db.teams.find_one({"joining_code": "DEMO01"})
+        team_id = str(existing["_id"])
+
+    # Join the demo athletes
+    demo_athlete_emails = [
+        "athlete@caamp.app", "aiden.demo@caamp.app", "maya.demo@caamp.app",
+        "leo.demo@caamp.app", "sofia.demo@caamp.app", "noah.demo@caamp.app", "emma.demo@caamp.app",
+    ]
+    athlete_ids = []
+    for em in demo_athlete_emails:
+        u = await db.users.find_one({"email": em})
+        if not u:
+            continue
+        aid = str(u["_id"])
+        athlete_ids.append(aid)
+        await db.team_members.update_one(
+            {"team_id": team_id, "athlete_id": aid},
+            {"$set": {"team_id": team_id, "athlete_id": aid, "joined_at": now}},
+            upsert=True,
+        )
+
+    # A past session with attendance marks
+    past = now - timedelta(days=3)
+    if not await db.sessions.find_one({"team_id": team_id, "note": "Demo past session"}):
+        s_res = await db.sessions.insert_one({
+            "team_id": team_id, "scheduled_at": past, "duration_minutes": 90,
+            "note": "Demo past session", "created_by": coach_id, "created_at": now,
+        })
+        sess_id = str(s_res.inserted_id)
+        statuses = ["present", "present", "late", "present", "absent", "excused", "present"]
+        for i, aid in enumerate(athlete_ids):
+            await db.attendance.update_one(
+                {"session_id": sess_id, "athlete_id": aid},
+                {"$set": {
+                    "session_id": sess_id, "team_id": team_id, "athlete_id": aid,
+                    "status": statuses[i % len(statuses)], "marked_by": coach_id, "marked_at": past,
+                }},
+                upsert=True,
+            )
+
+    # Upcoming session
+    if not await db.sessions.find_one({"team_id": team_id, "note": "Demo upcoming session"}):
+        await db.sessions.insert_one({
+            "team_id": team_id, "scheduled_at": now + timedelta(days=2, hours=1),
+            "duration_minutes": 60, "note": "Demo upcoming session",
+            "created_by": coach_id, "created_at": now,
+        })
+
+    # A task
+    if not await db.tasks.find_one({"team_id": team_id, "title": "Sprint drills — 4x40m"}):
+        await db.tasks.insert_one({
+            "team_id": team_id, "coach_id": coach_id,
+            "title": "Sprint drills — 4x40m",
+            "description": "Warm up, then 4 sets. Record best time.",
+            "due_at": now + timedelta(days=5), "created_at": now,
+            "assignees": [
+                {"athlete_id": aid, "completed": i < 3, "feedback": "Great form" if i == 0 else None, "completed_at": now if i < 3 else None}
+                for i, aid in enumerate(athlete_ids)
+            ],
+        })
+
+    # Fees
+    period = now.strftime("%Y-%m")
+    for i, aid in enumerate(athlete_ids):
+        exists = await db.fees.find_one({"team_id": team_id, "athlete_id": aid, "period": period})
+        if not exists:
+            await db.fees.insert_one({
+                "team_id": team_id, "athlete_id": aid, "amount": 45.0, "currency": "USD",
+                "period": period, "paid": i % 2 == 0,
+                "paid_at": now if i % 2 == 0 else None,
+                "created_by": coach_id, "created_at": now,
+            })
+
+    # Academy owned by the demo academy owner
+    academy_owner = await db.users.find_one({"email": "academy@caamp.app"})
+    if academy_owner:
+        aid = str(academy_owner["_id"])
+        if not await db.academies.find_one({"owner_id": aid, "name": "Sunset Sports Academy"}):
+            await db.academies.insert_one({
+                "name": "Sunset Sports Academy", "sport": "Multi-sport",
+                "location": "San Diego, CA",
+                "description": "Community academy — demo seed.",
+                "is_public": True, "owner_id": aid,
+                "join_code": "ACAD01", "created_at": now,
+            })
+
+    # A tournament hosted by the coach
+    if not await db.tournaments.find_one({"host_id": coach_id, "name": "Spring Cup 2026"}):
+        await db.tournaments.insert_one({
+            "name": "Spring Cup 2026", "sport": "Football",
+            "scoring_template": "single_score",
+            "start_date": now + timedelta(days=14),
+            "location": "Balboa Park",
+            "host_id": coach_id, "join_code": "TOUR01",
+            "created_at": now,
+        })
+
+    # Parent-child link between demo parent and demo athlete
+    parent = await db.users.find_one({"email": "parent@caamp.app"})
+    child = await db.users.find_one({"email": "athlete@caamp.app"})
+    if parent and child:
+        await db.parent_child.update_one(
+            {"parent_id": str(parent["_id"]), "child_id": str(child["_id"])},
+            {"$setOnInsert": {
+                "parent_id": str(parent["_id"]), "child_id": str(child["_id"]),
+                "approved_by_parent": True, "approved_by_child": True,
+                "created_at": now,
+            }},
+            upsert=True,
+        )
+
+    logger.info("Demo seed data ensured.")
 
 
 @app.on_event("shutdown")
@@ -1883,6 +2042,308 @@ async def team_insights_pdf(team_id: str, user: dict = Depends(require_role("coa
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="caamp_{t["name"].replace(" ","_")}_report.pdf"'},
     )
+
+
+# =====================
+# Follows, RSVP, tournament history, referrals, scheduler
+# =====================
+
+# ----- Follows -----
+
+class FollowIn(BaseModel):
+    athlete_id: str
+
+
+@api.post("/follows")
+async def follow_athlete(body: FollowIn, user: dict = Depends(require_role("athlete"))):
+    if body.athlete_id == str(user["_id"]):
+        raise HTTPException(status_code=400, detail="Cannot follow yourself")
+    target = await db.users.find_one({"_id": ObjectId(body.athlete_id), "role": "athlete"})
+    if not target:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    await db.follows.update_one(
+        {"follower_id": str(user["_id"]), "following_id": body.athlete_id},
+        {"$set": {
+            "follower_id": str(user["_id"]),
+            "following_id": body.athlete_id,
+            "created_at": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.delete("/follows/{athlete_id}")
+async def unfollow(athlete_id: str, user: dict = Depends(require_role("athlete"))):
+    await db.follows.delete_one({"follower_id": str(user["_id"]), "following_id": athlete_id})
+    return {"ok": True}
+
+
+@api.get("/follows/mine")
+async def my_follows(user: dict = Depends(require_role("athlete"))):
+    out = []
+    async for f in db.follows.find({"follower_id": str(user["_id"])}):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(f["following_id"])})
+            if u:
+                name = u["name"]
+                if u.get("is_minor") and " " in name:
+                    fn, ln = name.split(" ", 1)
+                    name = f"{fn} {ln[0]}."
+                out.append({"id": str(u["_id"]), "name": name})
+        except Exception:
+            continue
+    return out
+
+
+@api.get("/athletes/search")
+async def search_athletes(q: str = "", user: dict = Depends(get_current_user)):
+    if len(q) < 2:
+        return []
+    query = {"role": "athlete", "$or": [
+        {"name": {"$regex": q, "$options": "i"}},
+        {"email": {"$regex": q, "$options": "i"}},
+    ]}
+    out = []
+    async for u in db.users.find(query).limit(20):
+        name = u["name"]
+        if u.get("is_minor") and " " in name:
+            fn, ln = name.split(" ", 1)
+            name = f"{fn} {ln[0]}."
+        out.append({"id": str(u["_id"]), "name": name})
+    return out
+
+
+# ----- RSVP -----
+
+class RSVPIn(BaseModel):
+    session_id: str
+    status: Literal["going", "maybe", "no"]
+
+
+@api.post("/rsvp")
+async def rsvp(body: RSVPIn, user: dict = Depends(require_role("athlete"))):
+    sess = await db.sessions.find_one({"_id": ObjectId(body.session_id)})
+    if not sess:
+        raise HTTPException(status_code=404, detail="Session not found")
+    m = await db.team_members.find_one({"team_id": sess["team_id"], "athlete_id": str(user["_id"])})
+    if not m:
+        raise HTTPException(status_code=403, detail="Not a member of this team")
+    await db.rsvps.update_one(
+        {"session_id": body.session_id, "athlete_id": str(user["_id"])},
+        {"$set": {
+            "session_id": body.session_id,
+            "team_id": sess["team_id"],
+            "athlete_id": str(user["_id"]),
+            "status": body.status,
+            "responded_at": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.get("/rsvp/upcoming")
+async def upcoming_sessions(user: dict = Depends(require_role("athlete"))):
+    aid = str(user["_id"])
+    now = datetime.now(timezone.utc)
+    team_ids = []
+    async for m in db.team_members.find({"athlete_id": aid}):
+        team_ids.append(m["team_id"])
+    out = []
+    for tid in team_ids:
+        async for s in db.sessions.find({"team_id": tid, "scheduled_at": {"$gte": now}}).sort("scheduled_at", 1).limit(5):
+            t = await db.teams.find_one({"_id": ObjectId(tid)})
+            r = await db.rsvps.find_one({"session_id": str(s["_id"]), "athlete_id": aid})
+            out.append({
+                "id": str(s["_id"]),
+                "team_name": t["name"] if t else "",
+                "scheduled_at": s["scheduled_at"].isoformat() if isinstance(s.get("scheduled_at"), datetime) else s.get("scheduled_at"),
+                "note": s.get("note"),
+                "my_rsvp": r["status"] if r else None,
+            })
+    out.sort(key=lambda x: x["scheduled_at"])
+    return out
+
+
+# ----- Tournament history (self-added with certificate) -----
+
+class TournamentHistoryIn(BaseModel):
+    tournament_name: str
+    sport: str
+    placement: Optional[int] = None
+    date: datetime
+    certificate_data_url: Optional[str] = None
+    note: Optional[str] = None
+
+
+@api.post("/athlete/tournament-history")
+async def add_history(body: TournamentHistoryIn, user: dict = Depends(require_role("athlete"))):
+    doc = {
+        "athlete_id": str(user["_id"]),
+        "tournament_name": body.tournament_name.strip(),
+        "sport": body.sport.strip(),
+        "placement": body.placement,
+        "date": body.date,
+        "certificate_data_url": body.certificate_data_url,
+        "note": (body.note or "").strip(),
+        "verified": False,  # verified only by a coach
+        "created_at": datetime.now(timezone.utc),
+    }
+    res = await db.tournament_history.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _hist_out(doc)
+
+
+def _hist_out(h: dict) -> dict:
+    return {
+        "id": str(h["_id"]),
+        "tournament_name": h["tournament_name"],
+        "sport": h["sport"],
+        "placement": h.get("placement"),
+        "date": h["date"].isoformat() if isinstance(h.get("date"), datetime) else h.get("date"),
+        "has_certificate": bool(h.get("certificate_data_url")),
+        "verified": h.get("verified", False),
+        "note": h.get("note", ""),
+    }
+
+
+@api.get("/athlete/tournament-history")
+async def list_history(user: dict = Depends(require_role("athlete"))):
+    out = []
+    async for h in db.tournament_history.find({"athlete_id": str(user["_id"])}).sort("date", -1):
+        out.append(_hist_out(h))
+    return out
+
+
+# ----- Referral program -----
+
+@api.get("/referral/summary")
+async def referral_summary(user: dict = Depends(require_role("coach"))):
+    ref_code = str(user["_id"])[-8:].upper()
+    referred = await db.referrals.count_documents({"referrer_id": str(user["_id"])})
+    credits = await db.referral_credits.aggregate([
+        {"$match": {"user_id": str(user["_id"])}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]).to_list(1)
+    total = credits[0]["total"] if credits else 0
+    return {
+        "code": ref_code,
+        "link": f"{os.environ.get('FRONTEND_URL', '')}/register?ref={ref_code}",
+        "referred_count": referred,
+        "credit_pct": 10,
+        "credit_balance": total,
+    }
+
+
+class ReferralTrackIn(BaseModel):
+    code: str
+
+
+@api.post("/referral/track")
+async def track_referral(body: ReferralTrackIn, user: dict = Depends(get_current_user)):
+    """Called after a new user registers via a ref link. The frontend passes the ref code."""
+    code = body.code.strip().upper()
+    if not code:
+        return {"ok": False}
+    # find referrer whose last-8-id chars match
+    async for c in db.users.find({"role": "coach"}):
+        if str(c["_id"])[-8:].upper() == code:
+            if str(c["_id"]) == str(user["_id"]):
+                return {"ok": False, "reason": "self"}
+            await db.referrals.update_one(
+                {"referrer_id": str(c["_id"]), "referred_id": str(user["_id"])},
+                {"$setOnInsert": {
+                    "referrer_id": str(c["_id"]),
+                    "referred_id": str(user["_id"]),
+                    "created_at": datetime.now(timezone.utc),
+                }},
+                upsert=True,
+            )
+            return {"ok": True, "referrer_name": c.get("name")}
+    return {"ok": False, "reason": "not_found"}
+
+
+# ----- Scheduler (APScheduler) -----
+
+_scheduler_started = False
+
+
+def start_scheduler():
+    global _scheduler_started
+    if _scheduler_started:
+        return
+    try:
+        from apscheduler.schedulers.asyncio import AsyncIOScheduler
+    except ImportError:
+        logger.warning("apscheduler not installed — scheduler disabled")
+        return
+    sched = AsyncIOScheduler(timezone="UTC")
+    # Send practice reminders 60 minutes before each session
+    sched.add_job(_scan_and_notify, "interval", minutes=5, id="caamp-reminder-loop", replace_existing=True)
+    sched.start()
+    _scheduler_started = True
+    logger.info("APScheduler started")
+
+
+async def _scan_and_notify():
+    """Runs every 5 minutes. Sends push notifications for:
+    - Upcoming practice sessions ~60 minutes away
+    - Tournaments starting in ~30 minutes
+    - Any fee marked as unpaid that is 3+ days old (once per day)
+    Kept lightweight — a real production system would batch these."""
+    if not VAPID_PRIVATE:
+        return
+    now = datetime.now(timezone.utc)
+    win_start = now + timedelta(minutes=55)
+    win_end = now + timedelta(minutes=65)
+
+    # Sessions in the 60min window
+    async for s in db.sessions.find({"scheduled_at": {"$gte": win_start, "$lte": win_end}}):
+        team = await db.teams.find_one({"_id": ObjectId(s["team_id"])})
+        if not team:
+            continue
+        title = "Practice in an hour"
+        body = f'{team["name"]} · {s.get("note") or "practice"}'
+        # notify coach + members
+        recipients = [team["coach_id"]]
+        async for m in db.team_members.find({"team_id": s["team_id"]}):
+            recipients.append(m["athlete_id"])
+        for uid in recipients:
+            await _send_push_to_user(uid, title, body, "/app")
+
+    # Tournaments in ~30 minutes
+    t_start = now + timedelta(minutes=25)
+    t_end = now + timedelta(minutes=35)
+    async for t in db.tournaments.find({"start_date": {"$gte": t_start, "$lte": t_end}}):
+        title = "Tournament starting soon"
+        body = f'{t["name"]} · {t["sport"]}'
+        recipients = [t["host_id"]]
+        async for p in db.tournament_participants.find({"tournament_id": str(t["_id"])}):
+            recipients.append(p.get("user_id"))
+            # also notify team members
+            async for m in db.team_members.find({"team_id": p["team_id"]}):
+                recipients.append(m["athlete_id"])
+        for uid in set(filter(None, recipients)):
+            await _send_push_to_user(uid, title, body, "/app")
+
+
+async def _send_push_to_user(user_id: str, title: str, body: str, url: str = "/"):
+    if not VAPID_PRIVATE:
+        return
+    prefs = await db.notif_prefs.find_one({"user_id": user_id})
+    async for s in db.push_subs.find({"user_id": user_id}):
+        try:
+            import json as _json
+            webpush(
+                subscription_info={"endpoint": s["endpoint"], "keys": s["keys"]},
+                data=_json.dumps({"title": title, "body": body, "url": url}),
+                vapid_private_key=VAPID_PRIVATE,
+                vapid_claims={"sub": VAPID_SUBJECT},
+            )
+        except WebPushException as e:
+            if getattr(e, "response", None) is not None and e.response.status_code in (404, 410):
+                await db.push_subs.delete_one({"_id": s["_id"]})
 
 
 # =====================

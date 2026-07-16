@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import AppHeader from "@/components/AppHeader";
 import { toast } from "sonner";
 import { ChevronLeft, Plus, Trophy, Copy } from "lucide-react";
+import ScoreEntryModal from "@/pages/app/coach/ScoreEntryModal";
 
 const SPORTS = ["Football", "Basketball", "Tennis", "Cricket", "Athletics (Track)", "Swimming", "Badminton", "Hockey", "Volleyball", "Rugby"];
 
@@ -18,6 +19,7 @@ export default function TournamentsTile() {
   const [template, setTemplate] = useState("single_score");
   const [when, setWhen] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [scoringFor, setScoringFor] = useState(null); // {tournament, template}
 
   useEffect(() => {
     api.get("/tournaments/scoring-templates").then((r) => setTemplates(r.data));
@@ -111,12 +113,30 @@ export default function TournamentsTile() {
                   </div>
                 </div>
               </div>
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#EFEADF] px-3 py-1 font-mono text-xs uppercase text-[#4B5866]">
-                <Trophy size={12} /> Ready for scoring — hosts enter results below
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#EFEADF] px-3 py-1 font-mono text-xs uppercase text-[#4B5866]">
+                  <Trophy size={12} /> Host enters results
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScoringFor({ tournament: t, template: templates[t.scoring_template] })}
+                  data-testid={`tournament-record-${t.id}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#2E7D6B] bg-[#2E7D6B] px-3 py-1 font-head text-xs font-bold uppercase text-white"
+                >
+                  Record score
+                </button>
               </div>
             </div>
           ))}
         </div>
+
+        {scoringFor && (
+          <ScoreEntryModal
+            tournament={scoringFor.tournament}
+            template={scoringFor.template}
+            onClose={() => setScoringFor(null)}
+          />
+        )}
       </div>
     </div>
   );

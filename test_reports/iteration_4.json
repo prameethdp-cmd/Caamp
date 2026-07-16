@@ -1,0 +1,41 @@
+{
+  "summary": "CAAMP Wave 3 tested. Backend: 9/9 new pytest tests in test_wave3.py pass — seed data (Sunset Rovers U16 team with joining_code DEMO01 and 7 athletes), /api/referral/summary + /track, /api/follows (post/mine/delete) + /api/athletes/search, /api/rsvp + /rsvp/upcoming (including 403 wrong-team), /api/athlete/tournament-history create+list with data-URL cert, and APScheduler startup log verified. Frontend: Homepage chip successfully replaced with 'Beta / Demo Version · Live version coming soon' (old 'Progressive Web App' chip removed from Home; residual PWA text only remains in footer/meta/legal which is fine). Pricing page shows the 'final subscription build phase' notice. Login and Register both show data-testid=demo-banner with all 4 demo-account-* cards; clicking demo-account-coach auto-fills the login form and Sign in succeeds. CoachDashboard renders referral-card + referral-copy + referral-share, and team switcher defaults to 'Sunset Rovers U16'. TournamentsTile shows tournament-record-<id> buttons; clicking opens ScoreEntryModal with score-field-score, score-athlete populated (19 options), score-placement, and score-submit — the full submit round-trip works ('Result saved' toast). CRITICAL: AthleteDashboard is missing the entire Wave 3 UI — all state hooks (upcoming, follows, history, followSearch, hName/hSport/hPlacement/hDate/hCert, submitHistory, rsvp, follow, unfollow) are declared and API calls made, but the JSX blocks for athlete-upcoming, athlete-follows, athlete-history, follow-search-input, follow-search-btn, follow-btn-*, unfollow-btn-*, history-add, history-name, history-sport, history-placement, history-date, history-cert, history-submit, and rsvp-*-going are NOT rendered in the component's return. The page ends after the Tasks preview section (line 238). NONE of the required Wave 3 athlete-side data-testids exist in the DOM.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AthleteDashboard", "issue": "Wave 3 sections (RSVP upcoming, Follows w/ search, Tournament history w/ add form + cert upload) are NOT rendered. State + loaders + handlers exist but JSX blocks are missing. All 15+ Wave 3 athlete-side data-testids absent.", "selector": "[data-testid=athlete-upcoming], [data-testid=athlete-follows], [data-testid=athlete-history], [data-testid=follow-search-input], [data-testid=history-add], [data-testid^=rsvp-]", "priority": "CRITICAL"},
+      {"component": "ScoreEntryModal", "issue": "React 'Encountered two children with the same key' console error — when an athlete belongs to multiple teams, the flat roster contains duplicate ids (key={r.id}). Modal still functions but pollutes console. Recommend key=`${r.team_id}:${r.id}` or dedupe roster by id.", "selector": "[data-testid=score-athlete] option", "priority": "LOW"},
+      {"component": "CoachDashboard team-switcher <select>", "issue": "Carry-over from iter 2/3 — hydration error: <span> cannot be a child of <option>. Still not fixed.", "selector": "[data-testid=team-switcher] option > span", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave3.py",
+    "/app/backend/tests/test_wave2.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/wave3_results.xml"
+  ],
+  "action_items": [
+    "CRITICAL: Render the missing Wave 3 sections in /app/frontend/src/pages/app/AthleteDashboard.jsx return(). The state (upcoming, follows, history, followSearch, followResults, addingHistory, hName/hSport/hPlacement/hDate/hCert, hNote) and handlers (rsvp, follow, unfollow, searchFollow, onCertPick, submitHistory) are already implemented — only the JSX is missing. Required testids: athlete-upcoming, rsvp-<sessionId>-going (also -maybe/-no), athlete-follows, follow-search-input, follow-search-btn, follow-btn-<id>, unfollow-btn-<id>, athlete-history, history-add, history-name, history-sport, history-placement, history-date, history-cert (file input), history-submit, plus a 'Pending verify' pill on unverified history entries.",
+    "LOW: Fix ScoreEntryModal roster duplicate-key React warning (change key to composite team+athlete id or dedupe by id).",
+    "LOW (carry-over): Remove <span> inside <option> in CoachDashboard team-switcher."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 2354 lines — split into routers per domain (auth, teams, tournaments, referral, follows, rsvp, history, push, insights, academies, parent). Split was explicitly deferred this wave; flagging again.",
+    "server.py still uses deprecated @app.on_event('startup'/'shutdown') — migrate to FastAPI lifespan context manager.",
+    "/api/referral/track scans all coach users to find a matching last-8 code — O(n) per call. Store the ref_code as an indexed field on the user document at signup (or a dedicated referral_codes collection) to make it O(1).",
+    "AthleteDashboard.jsx imports Icon components (Calendar, UserPlus, Award, Search, Plus, ShieldCheck) that are never used — dead-code smell that confirms the RSVP/Follows/History JSX blocks were dropped mid-implementation.",
+    "ScoreEntryModal fetches every team's roster in a loop of api.get(`/teams/${t.id}/roster`) — N+1 request pattern. Consider a /coach/all-athletes endpoint.",
+    "TournamentHistoryIn accepts an unbounded certificate_data_url on the server (client-side enforces 2 MB but server does not) — a malicious client could POST a huge data URL. Add server-side length cap.",
+    "referral_summary uses os.environ.get('FRONTEND_URL', '') — empty default means the referral link is broken until env var is set. Fail loudly or fall back to a documented default."
+  ],
+  "updated_files": ["/app/backend/tests/test_wave3.py", "/app/test_reports/iteration_4.json"],
+  "success_rate": {"backend": "100% (9/9 Wave 3 pytest)", "frontend": "~55% — marketing/auth/coach flows pass; entire athlete Wave 3 UI is unshipped"},
+  "test_credentials": "admin@caamp.app / Admin123! (coach), athlete@caamp.app / Athlete123!, parent@caamp.app / Parent123!, academy@caamp.app / Academy123!",
+  "seed_data_creation": "Wave 3 tests registered a few TEST_-prefixed athletes (test_ref_*, test_rsvp_out_*) and one tournament-history row on the demo athlete. Dev DB — no cleanup performed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Wave 3 tests: /app/backend/tests/test_wave3.py (9 tests, all pass). Run all waves: pytest backend/tests/ -v. The Wave 3 backend is fully functional. The single blocker is that AthleteDashboard.jsx never got its RSVP/Follows/History JSX rendered — state hooks and handlers exist but the return() ends at the Tasks preview around line 238. Once main agent adds those sections, retest athlete flow only (login as athlete@caamp.app, verify testids listed under action_items). Duplicate-key warning in ScoreEntryModal appears when athletes belong to multiple teams; check with the seeded demo athlete on Sunset Rovers U16.",
+  "rca of the issue": "AthleteDashboard.jsx: the developer added all the state, imports and API loading logic for Wave 3 (upcoming RSVPs, follows, tournament history, certificate upload) but forgot (or ran out of context) to write the corresponding JSX inside the return() block. Reproduction: log in as athlete@caamp.app → the dashboard renders only Stats + Join team + Squad + Tasks preview; none of the 15+ Wave 3 testids exist. Mitigation: main agent needs to add three visible sections between the parent-request block and the Tasks preview (or after Tasks) — an athlete-upcoming card listing upcoming sessions with 'Going/Maybe/No' rsvp-<sid>-<status> buttons keyed off `upcoming`; an athlete-follows card with follow-search-input+btn, results list rendering follow-btn-<id>, and current follows rendered as chips with unfollow-btn-<id>; and an athlete-history card with history-add toggle that reveals a form (history-name/history-sport/history-placement/history-date/history-cert file input/history-submit) and lists existing entries with a 'Pending verify' badge when verified=false."
+}

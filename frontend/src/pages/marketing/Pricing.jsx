@@ -82,6 +82,12 @@ export default function Pricing() {
           <p className="mt-6 max-w-2xl font-body text-lg text-[#4B5866]">
             One plan per role. Athletes are always free. Coaches pay a monthly fee that scales with team size — with local tax handled by Paddle at checkout.
           </p>
+          <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-[#E58A4C]/50 bg-[#FDF3EA] px-4 py-3">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#E58A4C] text-white font-mono text-xs font-bold">β</span>
+            <p className="max-w-xl font-body text-sm text-[#1A2530]">
+              CAAMP is in its <b>final subscription build phase</b>. You can explore every screen with the demo accounts on the Sign in / Register page — no card required. Paid plans go live shortly.
+            </p>
+          </div>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <label htmlFor="country-select" className="font-head text-sm text-[#4B5866]">
               I&apos;m in

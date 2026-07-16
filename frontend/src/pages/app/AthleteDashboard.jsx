@@ -5,7 +5,7 @@ import InstallPrompt from "@/components/InstallPrompt";
 import InfoTip from "@/components/InfoTip";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Flame, ListChecks, Users, Trophy, Baby, Check, X } from "lucide-react";
+import { Flame, ListChecks, Users, Trophy, Baby, Check, X, Calendar, UserPlus, Award, Search, Plus, ShieldCheck } from "lucide-react";
 
 export default function AthleteDashboard() {
   const { user } = useAuth();
@@ -14,17 +14,35 @@ export default function AthleteDashboard() {
   const [joinCode, setJoinCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [parentReqs, setParentReqs] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
+  const [follows, setFollows] = useState([]);
+  const [followSearch, setFollowSearch] = useState("");
+  const [followResults, setFollowResults] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [addingHistory, setAddingHistory] = useState(false);
+  const [hName, setHName] = useState("");
+  const [hSport, setHSport] = useState("Football");
+  const [hPlacement, setHPlacement] = useState(1);
+  const [hDate, setHDate] = useState("");
+  const [hCert, setHCert] = useState("");
+  const [hNote, setHNote] = useState("");
 
   const loadAll = async () => {
     try {
-      const [s, t, p] = await Promise.all([
+      const [s, t, p, u, f, h] = await Promise.all([
         api.get("/athlete/summary"),
         api.get("/teams"),
         api.get("/parent/pending-child-requests"),
+        api.get("/rsvp/upcoming"),
+        api.get("/follows/mine"),
+        api.get("/athlete/tournament-history"),
       ]);
       setSummary(s.data);
       setTeams(t.data);
       setParentReqs(p.data);
+      setUpcoming(u.data);
+      setFollows(f.data);
+      setHistory(h.data);
     } catch (e) {
       // ignore
     }
@@ -40,6 +58,53 @@ export default function AthleteDashboard() {
       toast.success(approve ? "Parent linked" : "Request declined");
       loadAll();
     } catch (e) { toast.error("Could not update"); }
+  };
+
+  const rsvp = async (session_id, status) => {
+    try { await api.post("/rsvp", { session_id, status }); toast.success(`RSVP: ${status}`); loadAll(); }
+    catch (e) { toast.error("Could not RSVP"); }
+  };
+
+  const searchFollow = async () => {
+    if (followSearch.length < 2) return;
+    try { const { data } = await api.get("/athletes/search", { params: { q: followSearch } }); setFollowResults(data); }
+    catch (e) { /* ignore */ }
+  };
+
+  const follow = async (id) => {
+    try { await api.post("/follows", { athlete_id: id }); toast.success("Now following"); setFollowResults([]); setFollowSearch(""); loadAll(); }
+    catch (e) { toast.error(e.response?.data?.detail || "Could not follow"); }
+  };
+
+  const unfollow = async (id) => {
+    try { await api.delete(`/follows/${id}`); loadAll(); } catch (e) { /* ignore */ }
+  };
+
+  const onCertPick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return toast.error("Certificate must be under 2 MB");
+    const reader = new FileReader();
+    reader.onload = () => setHCert(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const submitHistory = async (e) => {
+    e.preventDefault();
+    if (!hCert) return toast.error("Certificate upload is required for self-added history");
+    try {
+      await api.post("/athlete/tournament-history", {
+        tournament_name: hName.trim(),
+        sport: hSport,
+        placement: Number(hPlacement),
+        date: new Date(hDate || Date.now()).toISOString(),
+        certificate_data_url: hCert,
+        note: hNote,
+      });
+      toast.success("Tournament added — awaits coach verification");
+      setAddingHistory(false); setHName(""); setHDate(""); setHCert(""); setHNote(""); setHPlacement(1);
+      loadAll();
+    } catch (e) { toast.error(e.response?.data?.detail || "Could not save"); }
   };
 
   const join = async () => {
@@ -166,12 +231,9 @@ export default function AthleteDashboard() {
                 {summary?.tasks_open ?? 0} OPEN · {summary?.tasks_done ?? 0} DONE
               </h2>
             </div>
-            <span className="border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-3 py-1 font-mono text-xs uppercase">
-              Coming next
-            </span>
           </div>
           <p className="mt-3 font-body text-sm text-black/70">
-            Your coach can assign small tasks — you&apos;ll see them listed here with any feedback they leave.
+            Coach-assigned tasks appear here with feedback.
           </p>
         </div>
       </div>

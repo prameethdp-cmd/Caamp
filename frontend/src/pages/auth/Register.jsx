@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ArrowLeft, ClipboardList, Trophy, Baby, School, Info } from "lucide-react";
 import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
+import DemoBanner from "@/components/DemoBanner";
 
 const ROLES = [
   { key: "coach", label: "Coach", icon: ClipboardList, blurb: "I run one or more teams" },
@@ -95,6 +96,13 @@ export default function Register() {
           <p className="mt-4 max-w-md font-body text-lg text-[#4B5866]">
             Pick your role. Athletes are free forever; coaches get a 14-day Pro trial with no card.
           </p>
+
+          <div className="mt-6">
+            <DemoBanner />
+            <p className="mt-3 font-body text-xs text-[#4B5866]">
+              <b>Testing minor sign-up?</b> Pick <b>Athlete</b> below and set the date of birth so the age is under the country's digital-consent age (e.g. US → any date after {new Date().getFullYear() - 13}). A parent-block will appear so you can walk the full consent + verification flow.
+            </p>
+          </div>
           <div className="mt-8 grid grid-cols-2 gap-4">
             {ROLES.map((r) => (
               <button

@@ -79,7 +79,7 @@ export default function Home() {
         <div className="container-app relative py-20 md:py-32">
           <div className="max-w-4xl">
             <div className="chip mb-6">
-              <span className="h-2 w-2 rounded-full bg-[#2E7D6B]" /> Progressive Web App · Global
+              <span className="h-2 w-2 rounded-full bg-[#E58A4C]" /> Beta / Demo Version · Live version coming soon
             </div>
             <h1 className="font-display text-6xl leading-[0.95] tracking-tight sm:text-7xl lg:text-[112px]">
               The sports team OS<br />
