@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 
 const tiles = [
-  { key: "teams", label: "Teams", icon: Users, color: "bg-[#CCFF00]", to: "/app/coach/teams", info: "Create teams, share joining codes and manage them here." },
+  { key: "teams", label: "Teams", icon: Users, color: "bg-[#2E7D6B] text-white", to: "/app/coach/teams", info: "Create teams, share joining codes and manage them here." },
   { key: "attendance", label: "Attendance", icon: CalendarCheck2, color: "bg-white", to: "/app/coach/attendance", info: "Mark athletes present/late/absent/excused once practice starts." },
   { key: "roster", label: "Roster", icon: ListChecks, color: "bg-white", to: "/app/coach/roster", info: "Every athlete on the team with photo, name and attendance %." },
   { key: "tasks", label: "Tasks", icon: ClipboardList, color: "bg-white", to: "/app/coach/tasks", info: "Assign small tasks to one or many athletes, then grade with feedback." },
@@ -74,7 +74,7 @@ export default function CoachDashboard() {
                     value={activeTeam?.id || ""}
                     onChange={(e) => setActiveTeamId(e.target.value)}
                     data-testid="team-switcher"
-                    className="appearance-none border-2 border-black bg-white pl-4 pr-10 py-3 font-head text-lg font-bold uppercase shadow-brutal-sm focus:shadow-brutal"
+                    className="appearance-none border border-[#E1D9C6] rounded-xl bg-white pl-4 pr-10 py-3 font-head text-lg font-bold uppercase shadow-soft focus:shadow-soft"
                   >
                     {teams.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -94,7 +94,7 @@ export default function CoachDashboard() {
             type="button"
             onClick={() => nav("/app/coach/teams")}
             data-testid="new-team-cta"
-            className="inline-flex items-center gap-2 border-2 border-black bg-[#CCFF00] px-4 py-3 font-head text-sm font-bold uppercase shadow-brutal transition active:translate-x-1 active:translate-y-1 active:shadow-none"
+            className="inline-flex items-center gap-2 border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-4 py-3 font-head text-sm font-bold uppercase shadow-soft transition active:translate-x-1 active:translate-y-1 active:shadow-none"
           >
             <Plus size={16} /> New team
           </button>
@@ -108,7 +108,7 @@ export default function CoachDashboard() {
         </div>
 
         {/* Notice for demo tiles */}
-        <div className="mt-8 border-2 border-dashed border-black/40 p-4 font-body text-sm text-black/70">
+        <div className="mt-8 border-2 border-dashed border-[#E1D9C6]/40 p-4 font-body text-sm text-black/70">
           Tiles marked <span className="font-mono font-bold">SOON</span> are scaffolded for v2. In v1 we ship
           Teams, Roster, Attendance, Tasks and Fees end-to-end. Athletes have a full free experience.
         </div>
@@ -138,14 +138,14 @@ function Tile({ tile, activeTeamId }) {
           nav(url);
         }}
         data-testid={`coach-tile-${tile.key}`}
-        className={`tile-active flex h-full min-h-[160px] w-full flex-col items-start justify-between border-2 border-black p-4 text-left shadow-brutal ${tile.color}`}
+        className={`tile-active flex h-full min-h-[160px] w-full flex-col items-start justify-between border border-[#E1D9C6] rounded-2xl p-4 text-left shadow-soft ${tile.color}`}
       >
         <div className="flex w-full items-start justify-between">
-          <div className="grid h-11 w-11 place-items-center border-2 border-black bg-white">
+          <div className="grid h-11 w-11 place-items-center rounded-2xl border border-[#E1D9C6] rounded-xl bg-white">
             <tile.icon size={22} strokeWidth={2.5} />
           </div>
           {isSoon && (
-            <span className="border-2 border-black bg-black px-2 py-0.5 font-mono text-[10px] uppercase text-white">
+            <span className="border border-[#1A2530] rounded-xl bg-[#1A2530] px-2 py-0.5 font-mono text-[10px] uppercase text-white">
               Soon
             </span>
           )}

@@ -9,7 +9,7 @@ export default function RequireAuth({ children, role }) {
     return (
       <div className="grid min-h-screen place-items-center bg-white">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-black border-t-transparent" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#E1D9C6] border-t-transparent" />
           <p className="font-head text-sm uppercase tracking-widest">Loading</p>
         </div>
       </div>

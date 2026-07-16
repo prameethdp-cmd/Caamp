@@ -19,7 +19,6 @@ const HERO_IMG =
   "https://images.unsplash.com/photo-1546717003-caee5f93a9db?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwyfHxjb2FjaCUyMHNwb3J0cyUyMGZpZWxkfGVufDB8fHx8MTc4MzAwODMyOHww&ixlib=rb-4.1.0&q=85";
 const ATHLETE_IMG =
   "https://images.unsplash.com/photo-1526676317768-d9b14f15615a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxhdGhsZXRlJTIwdHJhaW5pbmclMjBzcHJpbnRpbmd8ZW58MHx8fHwxNzgyNzEwNDU1fDA&ixlib=rb-4.1.0&q=85";
-const YOUTH_IMG = "https://images.pexels.com/photos/34970425/pexels-photo-34970425.jpeg";
 const STADIUM_IMG = "https://images.pexels.com/photos/14658685/pexels-photo-14658685.jpeg";
 
 const roles = [
@@ -27,39 +26,39 @@ const roles = [
     key: "coach",
     icon: ClipboardList,
     title: "Coaches",
-    tagline: "Run teams, attendance, tasks, fees, tournaments — all from one dashboard.",
-    bullets: ["12-tile command center", "Attendance in one tap", "Global leaderboard scoring"],
+    tagline: "Run teams, attendance, tasks, fees and tournaments — from one dashboard.",
+    bullets: ["12-tile command center", "Attendance in a single tap", "Tournament scoring built in"],
   },
   {
     key: "athlete",
     icon: Trophy,
     title: "Athletes",
-    tagline: "Free forever. Track streaks, tasks, tournaments & climb national leaderboards.",
-    bullets: ["Follow other athletes", "RSVP practice", "Certificated tournament history"],
+    tagline: "Free forever. Track streaks, tasks, tournaments and climb national leaderboards.",
+    bullets: ["Follow other athletes", "RSVP to practice", "Verified tournament history"],
   },
   {
     key: "parent",
     icon: Baby,
     title: "Parents",
-    tagline: "Stay in the loop with everything your child's coach tracks.",
-    bullets: ["Attendance & progress", "Direct message coach", "Real-time notifications"],
+    tagline: "Stay in the loop on everything the coach tracks for your child.",
+    bullets: ["Attendance & progress", "Message the coach directly", "Real-time notifications"],
   },
   {
     key: "academy",
     icon: School,
     title: "Academies",
-    tagline: "Oversee every coach, team & athlete in one branded roster.",
-    bullets: ["Coach approvals", "Combined PDF reports", "Public academy page"],
+    tagline: "Oversee every coach, team and athlete under one roof.",
+    bullets: ["Approve coaches", "Combined PDF reports", "Public academy page"],
   },
 ];
 
 const features = [
-  { icon: Zap, title: "Instant attendance", body: "Batch-mark 20 athletes present in a single sweep — or one at a time." },
-  { icon: Trophy, title: "Real scoring", body: "Eight flexible scoring templates cover every Olympic sport." },
-  { icon: Users, title: "Assistant coaches", body: "Delegate teams or individual athletes — visibility stays with the head coach." },
-  { icon: Bell, title: "Live tournament alerts", body: "Follow athletes and get pinned reminders 30, 5 & 0 minutes before start." },
-  { icon: Globe2, title: "Worldwide pricing", body: "Cost-of-living-adjusted subscriptions in every country — not raw currency conversion." },
-  { icon: ShieldCheck, title: "Minor-safe", body: "Age-verification, parental consent flows & guarded leaderboards for young athletes." },
+  { icon: Zap, title: "One-tap attendance", body: "Mark 20 athletes present in a single sweep, or one at a time." },
+  { icon: Trophy, title: "Real scoring templates", body: "Purpose-built templates cover every major sport." },
+  { icon: Users, title: "Assistant coaches", body: "Delegate whole teams or individual athletes — visibility flows back to you." },
+  { icon: Bell, title: "Live tournament alerts", body: "Follow athletes and get pinned reminders 30, 5 and 0 minutes before start." },
+  { icon: Globe2, title: "Local pricing everywhere", body: "Prices set in your currency, with VAT / GST handled by Paddle at checkout." },
+  { icon: ShieldCheck, title: "Safe for young athletes", body: "In-app parental approval keeps minors protected without heavy third-party workflows." },
 ];
 
 export default function Home() {
@@ -68,60 +67,47 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
+    <div className="min-h-screen bg-[#F4F0E6] text-[#1A2530]">
       <MarketingNav />
 
       {/* HERO */}
-      <section className="relative overflow-hidden border-b-2 border-black">
+      <section className="relative overflow-hidden border-b border-[#E1D9C6]">
         <div className="grain absolute inset-0">
-          <img
-            src={HERO_IMG}
-            alt="Aerial view of a striking green sports field"
-            className="h-full w-full object-cover opacity-25"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/60 to-black" />
+          <img src={HERO_IMG} alt="Aerial view of a green sports field" className="h-full w-full object-cover opacity-25" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#F4F0E6]/70 via-[#F4F0E6]/85 to-[#F4F0E6]" />
         </div>
         <div className="container-app relative py-20 md:py-32">
           <div className="max-w-4xl">
-            <div className="mb-6 inline-flex items-center gap-2 border-2 border-white/40 bg-white/5 px-3 py-1 font-mono text-xs uppercase tracking-widest text-[#CCFF00]">
-              <span className="h-2 w-2 rounded-full bg-[#CCFF00]" /> Progressive Web App · Global
+            <div className="chip mb-6">
+              <span className="h-2 w-2 rounded-full bg-[#2E7D6B]" /> Progressive Web App · Global
             </div>
-            <h1 className="font-display text-6xl leading-[0.9] sm:text-7xl lg:text-[128px]">
-              THE SPORTS<br />
-              TEAM OS <span className="text-[#CCFF00]">•</span><br />
-              FOR THE FIELD.
+            <h1 className="font-display text-6xl leading-[0.95] tracking-tight sm:text-7xl lg:text-[112px]">
+              The sports team OS<br />
+              built for the field.
             </h1>
-            <p className="mt-8 max-w-2xl font-body text-lg text-zinc-200 sm:text-xl">
-              CAAMP unifies coaches, athletes, parents & academies in one installable PWA — with
-              attendance, tasks, fees, tournaments and a truly deterministic global leaderboard.
-              Sunlight-readable. No app store required.
+            <p className="mt-8 max-w-2xl font-body text-lg text-[#4B5866] sm:text-xl">
+              CAAMP brings coaches, athletes, parents and academies into a single, installable app.
+              Track attendance, tasks and fees, run tournaments, and see how you rank — from your team
+              all the way to national leaderboards.
             </p>
             <div className="mt-10 flex flex-wrap gap-4">
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-2 border-2 border-black bg-[#CCFF00] px-6 py-4 font-head text-base font-bold uppercase text-black shadow-brutal-lime transition active:translate-x-1 active:translate-y-1 active:shadow-none"
-                data-testid="hero-cta-primary"
-              >
-                Get started free <ArrowRight size={18} />
+              <Link to="/register" className="btn-primary" data-testid="hero-cta-primary">
+                Start free — 14-day Pro trial <ArrowRight size={18} />
               </Link>
-              <Link
-                to="/features"
-                className="inline-flex items-center gap-2 border-2 border-white bg-transparent px-6 py-4 font-head text-base font-bold uppercase text-white hover:bg-white hover:text-black"
-                data-testid="hero-cta-secondary"
-              >
-                See features
+              <Link to="/features" className="btn-outline" data-testid="hero-cta-secondary">
+                See the features
               </Link>
             </div>
             <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
-                { k: "45-day", v: "Coach Pro trial" },
-                { k: "0", v: "Athlete pays" },
-                { k: "8", v: "Sport scoring templates" },
-                { k: "4", v: "User roles" },
+                { k: "14-day", v: "Pro trial, no card" },
+                { k: "0", v: "Athletes ever pay" },
+                { k: "12", v: "Tiles in your dashboard" },
+                { k: "4", v: "Roles in one app" },
               ].map((s) => (
-                <div key={s.v} className="border-2 border-white/20 p-4">
-                  <p className="font-display text-3xl text-[#CCFF00]">{s.k}</p>
-                  <p className="mt-1 font-body text-xs uppercase tracking-widest text-zinc-400">{s.v}</p>
+                <div key={s.v} className="rounded-2xl border border-[#E1D9C6] bg-white/70 p-4">
+                  <p className="font-display text-3xl text-[#2E7D6B]">{s.k}</p>
+                  <p className="mt-1 font-body text-xs uppercase tracking-widest text-[#4B5866]">{s.v}</p>
                 </div>
               ))}
             </div>
@@ -130,14 +116,14 @@ export default function Home() {
       </section>
 
       {/* MARQUEE */}
-      <section className="overflow-hidden border-b-2 border-black bg-[#CCFF00] py-4 text-black">
-        <div className="flex w-max animate-marquee whitespace-nowrap font-display text-3xl uppercase">
+      <section className="overflow-hidden border-y border-[#E1D9C6] bg-[#2E7D6B] py-4 text-white">
+        <div className="flex w-max animate-marquee whitespace-nowrap font-display text-3xl tracking-tight">
           {Array.from({ length: 2 }).map((_, i) => (
             <div key={i} className="flex items-center">
               {["Attendance", "Tasks", "Fees", "Roster", "Tournaments", "Leaderboards", "Academies", "Parents"].map(
                 (t) => (
                   <span key={t + i} className="mx-8 inline-flex items-center gap-8">
-                    {t} <span className="text-[#050505]">◆</span>
+                    {t} <span className="text-[#E58A4C]">●</span>
                   </span>
                 ),
               )}
@@ -147,38 +133,38 @@ export default function Home() {
       </section>
 
       {/* ROLES */}
-      <section className="border-b-2 border-black bg-[#050505] py-24">
+      <section className="border-b border-[#E1D9C6] bg-[#F4F0E6] py-24">
         <div className="container-app">
           <div className="max-w-3xl">
-            <p className="font-mono text-xs uppercase tracking-widest text-[#CCFF00]">01 · Four roles, one app</p>
-            <h2 className="mt-4 font-display text-5xl leading-none sm:text-7xl">
-              BUILT FOR EVERYONE ON THE PITCH.
+            <p className="chip">Built for four roles</p>
+            <h2 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+              Everyone on the pitch, in one place.
             </h2>
           </div>
           <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {roles.map((r) => (
               <div
                 key={r.key}
-                className="group flex flex-col justify-between border-2 border-white/20 bg-[#0A0A0B] p-6 transition hover:border-[#CCFF00]"
+                className="tile group flex flex-col justify-between bg-white p-6 transition hover:border-[#2E7D6B]"
                 data-testid={`role-card-${r.key}`}
               >
                 <div>
-                  <div className="grid h-12 w-12 place-items-center border-2 border-white/40 bg-white/5">
-                    <r.icon size={22} className="text-[#CCFF00]" />
+                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#DDEEE9] text-[#2E7D6B]">
+                    <r.icon size={22} strokeWidth={2.25} />
                   </div>
-                  <h3 className="mt-6 font-head text-2xl font-bold">{r.title}</h3>
-                  <p className="mt-3 font-body text-sm text-zinc-400">{r.tagline}</p>
+                  <h3 className="mt-6 font-head text-2xl">{r.title}</h3>
+                  <p className="mt-3 font-body text-sm text-[#4B5866]">{r.tagline}</p>
                   <ul className="mt-5 space-y-2">
                     {r.bullets.map((b) => (
-                      <li key={b} className="flex items-start gap-2 font-body text-sm text-zinc-300">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#CCFF00]" /> {b}
+                      <li key={b} className="flex items-start gap-2 font-body text-sm text-[#1A2530]">
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2E7D6B]" /> {b}
                       </li>
                     ))}
                   </ul>
                 </div>
                 <Link
                   to="/features"
-                  className="mt-6 inline-flex items-center gap-2 font-head text-sm font-bold uppercase tracking-wider text-[#CCFF00]"
+                  className="mt-6 inline-flex items-center gap-2 font-head text-sm font-bold text-[#2E7D6B]"
                   data-testid={`role-learnmore-${r.key}`}
                 >
                   Learn more <ArrowRight size={14} />
@@ -190,35 +176,31 @@ export default function Home() {
       </section>
 
       {/* FEATURES BENTO */}
-      <section className="border-b-2 border-black bg-white py-24 text-black">
+      <section className="border-b border-[#E1D9C6] bg-[#EFEADF] py-24">
         <div className="container-app">
           <div className="max-w-3xl">
-            <p className="font-mono text-xs uppercase tracking-widest text-black/60">02 · What's inside</p>
-            <h2 className="mt-4 font-display text-5xl leading-none sm:text-7xl">
-              REAL FEATURES.<br />NO PLACEHOLDERS.
+            <p className="chip">What&apos;s inside</p>
+            <h2 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+              Every tile does real work.
             </h2>
           </div>
           <div className="mt-14 grid gap-5 md:grid-cols-3">
             {features.map((f, i) => (
               <div
                 key={f.title}
-                className={`border-2 border-black bg-white p-6 shadow-brutal ${
-                  i === 0 ? "md:col-span-2 md:bg-[#CCFF00]" : ""
-                }`}
+                className={`tile p-6 ${i === 0 ? "md:col-span-2 bg-[#2E7D6B] text-white" : "bg-white"}`}
                 data-testid={`feature-card-${i}`}
               >
-                <f.icon size={28} strokeWidth={2.5} />
-                <h3 className="mt-4 font-head text-xl font-bold">{f.title}</h3>
-                <p className="mt-2 font-body text-sm text-black/70">{f.body}</p>
+                <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
+                  <f.icon size={22} strokeWidth={2.25} />
+                </div>
+                <h3 className="mt-5 font-head text-xl">{f.title}</h3>
+                <p className={`mt-2 font-body text-sm ${i === 0 ? "text-white/85" : "text-[#4B5866]"}`}>{f.body}</p>
               </div>
             ))}
           </div>
           <div className="mt-12">
-            <Link
-              to="/features"
-              className="inline-flex items-center gap-2 border-2 border-black bg-black px-6 py-4 font-head text-base font-bold uppercase text-white shadow-brutal transition active:translate-x-1 active:translate-y-1 active:shadow-none"
-              data-testid="features-full-cta"
-            >
+            <Link to="/features" className="btn-primary" data-testid="features-full-cta">
               See every feature <ArrowRight size={18} />
             </Link>
           </div>
@@ -226,62 +208,46 @@ export default function Home() {
       </section>
 
       {/* ATHLETE STRIP */}
-      <section className="border-b-2 border-black bg-[#050505] py-24">
+      <section className="border-b border-[#E1D9C6] bg-[#F4F0E6] py-24">
         <div className="container-app grid items-center gap-12 md:grid-cols-2">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#CCFF00]">03 · Free for athletes, forever</p>
-            <h2 className="mt-4 font-display text-5xl leading-none sm:text-6xl">
-              ATHLETES NEVER PAY.
+            <p className="chip">Free for athletes, forever</p>
+            <h2 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+              Athletes get every feature. No charge.
             </h2>
-            <p className="mt-6 max-w-md font-body text-lg text-zinc-300">
-              Every athlete feature — including full national leaderboards, follows, tournament
-              history &amp; badges — is free forever. Only coaches and parents subscribe.
+            <p className="mt-6 max-w-md font-body text-lg text-[#4B5866]">
+              Streaks, tournament history, follows, national leaderboards — completely free. Coaches
+              and parents subscribe; athletes never do.
             </p>
-            <Link
-              to="/register"
-              className="mt-8 inline-flex items-center gap-2 border-2 border-white bg-[#CCFF00] px-6 py-4 font-head text-base font-bold uppercase text-black shadow-brutal-lime transition active:translate-x-1 active:translate-y-1 active:shadow-none"
-              data-testid="athlete-cta"
-            >
-              Create athlete account <ArrowRight size={18} />
+            <Link to="/register" className="btn-primary mt-8" data-testid="athlete-cta">
+              Create an athlete account <ArrowRight size={18} />
             </Link>
           </div>
-          <div className="relative border-2 border-white/20">
+          <div className="relative overflow-hidden rounded-3xl border border-[#E1D9C6] shadow-soft-lg">
             <img src={ATHLETE_IMG} alt="Athlete sprinting" className="h-full w-full object-cover" />
-            <div className="absolute -bottom-4 -right-4 border-2 border-white bg-[#CCFF00] px-4 py-2 font-display text-xl text-black">
-              0.00 / mo
+            <div className="absolute bottom-4 left-4 rounded-2xl bg-white/95 px-4 py-2 font-display text-xl text-[#2E7D6B] shadow-soft">
+              Free · 0.00
             </div>
           </div>
         </div>
       </section>
 
       {/* CTA FOOTER */}
-      <section className="relative overflow-hidden border-b-2 border-black">
-        <img
-          src={STADIUM_IMG}
-          alt="Daylight stadium field"
-          className="absolute inset-0 h-full w-full object-cover opacity-30"
-        />
+      <section className="relative overflow-hidden border-b border-[#E1D9C6]">
+        <img src={STADIUM_IMG} alt="Daylight stadium field" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#F4F0E6]/70 to-[#F4F0E6]" />
         <div className="relative container-app py-24 text-center">
-          <h2 className="font-display text-6xl leading-none sm:text-8xl">
-            READY TO<br />COACH SMARTER?
+          <h2 className="font-display text-5xl leading-[1.05] tracking-tight sm:text-7xl">
+            Bring your teams into CAAMP today.
           </h2>
-          <p className="mx-auto mt-6 max-w-xl font-body text-lg text-zinc-200">
-            45 days of Coach Pro on the house. No credit card. Install to home
-            screen in one tap after sign-up.
+          <p className="mx-auto mt-6 max-w-xl font-body text-lg text-[#4B5866]">
+            14 days of Pro on the house. No card required. Install to home screen in one tap after sign-up.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-4">
-            <Link
-              to="/register"
-              className="border-2 border-black bg-[#CCFF00] px-8 py-5 font-head text-lg font-bold uppercase text-black shadow-brutal-lime"
-              data-testid="footer-cta-primary"
-            >
-              Start free trial
+            <Link to="/register" className="btn-primary" data-testid="footer-cta-primary">
+              Start your free trial
             </Link>
-            <Link
-              to="/pricing"
-              className="border-2 border-white bg-transparent px-8 py-5 font-head text-lg font-bold uppercase text-white hover:bg-white hover:text-black"
-              data-testid="footer-cta-pricing"
-            >
+            <Link to="/pricing" className="btn-outline" data-testid="footer-cta-pricing">
               See pricing
             </Link>
           </div>

@@ -7,6 +7,7 @@ import Home from "@/pages/marketing/Home";
 import Features from "@/pages/marketing/Features";
 import Pricing from "@/pages/marketing/Pricing";
 import Privacy from "@/pages/marketing/Privacy";
+import Terms from "@/pages/marketing/Terms";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import AppShell from "@/pages/app/AppShell";
@@ -26,7 +27,8 @@ function App() {
             position="top-center"
             toastOptions={{
               className:
-                "border-2 border-black bg-white text-black font-head shadow-brutal !rounded-none",
+                "border border-[#E1D9C6] bg-white text-[#1A2530] font-head shadow-soft",
+              style: { borderRadius: "14px" },
             }}
           />
           <Routes>
@@ -34,6 +36,7 @@ function App() {
             <Route path="/features" element={<Features />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route

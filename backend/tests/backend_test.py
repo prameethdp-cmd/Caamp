@@ -247,30 +247,104 @@ def test_athlete_summary(athlete_token):
 
 # ---------------- Pricing ----------------
 
-def test_pricing_us():
-    r = _get("/pricing", params={"country": "US"})
+# ---------------- Pricing (v1.1 new shape) ----------------
+
+EXPECTED = {
+    "US": ("USD", "$", 49.99, 4.99),
+    "GB": ("GBP", "£", 39.99, 3.99),
+    "DE": ("EUR", "€", 44.99, 4.49),
+    "FR": ("EUR", "€", 44.99, 4.49),
+    "IN": ("INR", "₹", 499, 25),
+    "AU": ("AUD", "A$", 64.99, 6.49),
+    "CA": ("CAD", "CA$", 59.99, 5.99),
+    "JP": ("JPY", "¥", 5980, 580),
+    "MX": ("MXN", "MX$", 899, 89),
+    "ZA": ("ZAR", "R", 699, 69),
+    "AE": ("AED", "AED", 149, 15),
+    "SG": ("SGD", "S$", 54.99, 5.49),
+    "BR": ("BRL", "R$", 149, 15),
+}
+
+
+@pytest.mark.parametrize("country", list(EXPECTED.keys()))
+def test_pricing_country_base(country):
+    r = _get("/pricing", params={"country": country, "athletes": 25})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["supported_country"] is True
+    p = d["pricing"]
+    cur, sym, base, extra = EXPECTED[country]
+    assert p["currency"] == cur
+    assert p["symbol"] == sym
+    assert p["base_price"] == base
+    assert p["extra_per_athlete"] == extra
+    assert p["athletes_included"] == 25
+    assert p["trial_days"] == 14
+    assert p["subtotal_ex_tax"] == round(base, 2)
+
+
+def test_pricing_in_30_athletes():
+    r = _get("/pricing", params={"country": "IN", "athletes": 30})
+    assert r.status_code == 200
+    p = r.json()["pricing"]
+    assert p["extra_athletes"] == 5
+    assert p["subtotal_ex_tax"] == 499 + 5 * 25
+
+
+# ---------------- Legal age meta ----------------
+
+@pytest.mark.parametrize("country,expected", [("IN", 18), ("US", 13), ("DE", 16), ("FR", 15), ("AU", 15), ("BR", 12)])
+def test_legal_age(country, expected):
+    r = _get("/meta/legal-age", params={"country": country})
     assert r.status_code == 200
     d = r.json()
-    assert d["currency"] == "USD" and d["coach"]["base_price"] == 49.99
+    assert d["country"] == country
+    assert d["min_age"] == expected
 
 
-def test_pricing_in():
-    r = _get("/pricing", params={"country": "IN"})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["currency"] == "INR" and d["symbol"] == "₹"
-    assert d["coach"]["base_price"] < 49.99  # cost-of-living reduced
+# ---------------- Athlete registration w/ DOB + parent ----------------
+
+def test_athlete_register_without_dob_fails():
+    email = f"test_ath_nodob_{uuid.uuid4().hex[:6]}@caamp.app"
+    r = _post("/auth/register", {"email": email, "password": "Passw0rd!", "name": "Kid", "role": "athlete"})
+    assert r.status_code == 400
+    assert "birth" in r.json().get("detail", "").lower()
 
 
-def test_pricing_de():
-    r = _get("/pricing", params={"country": "DE"})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["currency"] == "EUR" and d["coach"]["base_price"] == 49.99
+def test_minor_athlete_without_parent_fails():
+    email = f"test_minor_{uuid.uuid4().hex[:6]}@caamp.app"
+    r = _post("/auth/register", {
+        "email": email, "password": "Passw0rd!", "name": "Kid", "role": "athlete",
+        "country": "US", "dob": "2020-01-01"
+    })
+    assert r.status_code == 400
+    assert "parent" in r.json().get("detail", "").lower()
 
 
-def test_pricing_gb():
-    r = _get("/pricing", params={"country": "GB"})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["currency"] == "GBP"
+def test_minor_athlete_with_parent_success():
+    ath_email = f"test_kid_{uuid.uuid4().hex[:6]}@caamp.app"
+    par_email = f"test_parent_{uuid.uuid4().hex[:6]}@caamp.app"
+    r = _post("/auth/register", {
+        "email": ath_email, "password": "Passw0rd!", "name": "Kid",
+        "role": "athlete", "country": "IN", "dob": "2015-01-01",
+        "parent": {"name": "Parent P", "email": par_email, "password": "Parent123!"}
+    })
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert "token" in data
+    assert data["user"]["is_minor"] is True
+    assert data["user"]["parent_id"]
+    # parent must be logable
+    lr = _post("/auth/login", {"email": par_email, "password": "Parent123!"})
+    assert lr.status_code == 200
+    assert lr.json()["user"]["role"] == "parent"
+
+
+def test_adult_athlete_no_parent_required():
+    ath_email = f"test_adult_{uuid.uuid4().hex[:6]}@caamp.app"
+    r = _post("/auth/register", {
+        "email": ath_email, "password": "Passw0rd!", "name": "Grown",
+        "role": "athlete", "country": "US", "dob": "2000-01-01"
+    })
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["is_minor"] is False

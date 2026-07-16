@@ -76,7 +76,7 @@ export default function TeamsTile() {
 
         <div className="mt-8 grid gap-6 md:grid-cols-[380px_1fr]">
           {/* Create form */}
-          <form onSubmit={create} className="border-2 border-black p-6 shadow-brutal">
+          <form onSubmit={create} className="border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">
             <p className="font-mono text-xs uppercase tracking-widest text-black/60">New team</p>
             <h2 className="mt-1 font-display text-3xl">CREATE.</h2>
             <label className="mt-4 block">
@@ -87,7 +87,7 @@ export default function TeamsTile() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="U16 Falcons"
                 data-testid="teams-create-name"
-                className="mt-1 w-full border-2 border-black bg-white px-3 py-3 font-body text-base"
+                className="mt-1 w-full border border-[#E1D9C6] rounded-xl bg-white px-3 py-3 font-body text-base"
               />
             </label>
             <label className="mt-3 block">
@@ -96,7 +96,7 @@ export default function TeamsTile() {
                 value={sport}
                 onChange={(e) => setSport(e.target.value)}
                 data-testid="teams-create-sport"
-                className="mt-1 w-full border-2 border-black bg-white px-3 py-3 font-body text-base"
+                className="mt-1 w-full border border-[#E1D9C6] rounded-xl bg-white px-3 py-3 font-body text-base"
               >
                 {SPORTS.map((s) => (
                   <option key={s} value={s}>
@@ -109,7 +109,7 @@ export default function TeamsTile() {
               type="submit"
               disabled={busy}
               data-testid="teams-create-submit"
-              className="mt-4 w-full border-2 border-black bg-[#CCFF00] px-4 py-3 font-head text-base font-bold uppercase shadow-brutal transition active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-50"
+              className="mt-4 w-full border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-4 py-3 font-head text-base font-bold uppercase shadow-soft transition active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-50"
             >
               {busy ? "Creating…" : "Create team"}
             </button>
@@ -118,14 +118,14 @@ export default function TeamsTile() {
           {/* Team list */}
           <div className="space-y-4">
             {teams.length === 0 ? (
-              <div className="border-2 border-dashed border-black/40 p-8 text-center">
+              <div className="border-2 border-dashed border-[#E1D9C6]/40 p-8 text-center">
                 <p className="font-head text-lg">No teams yet — create one to get a joining code.</p>
               </div>
             ) : (
               teams.map((t) => (
                 <div
                   key={t.id}
-                  className="border-2 border-black p-5 shadow-brutal"
+                  className="border border-[#E1D9C6] rounded-2xl p-5 shadow-soft"
                   data-testid={`team-card-${t.id}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -139,7 +139,7 @@ export default function TeamsTile() {
                     <div className="text-right">
                       <p className="font-mono text-xs uppercase text-black/60">Joining code</p>
                       <div className="mt-1 flex items-center gap-2">
-                        <span className="border-2 border-dashed border-black bg-zinc-100 px-3 py-2 font-mono text-2xl font-black tracking-widest">
+                        <span className="border-2 border-dashed border-[#E1D9C6] bg-zinc-100 px-3 py-2 font-mono text-2xl font-black tracking-widest">
                           {t.joining_code}
                         </span>
                         <button
@@ -147,7 +147,7 @@ export default function TeamsTile() {
                           aria-label="Copy code"
                           onClick={() => copy(t.joining_code)}
                           data-testid={`team-copy-${t.id}`}
-                          className="grid h-11 w-11 place-items-center border-2 border-black bg-white shadow-brutal-sm hover:bg-zinc-50"
+                          className="grid h-11 w-11 place-items-center rounded-2xl border border-[#E1D9C6] rounded-xl bg-white shadow-soft hover:bg-zinc-50"
                         >
                           <Copy size={14} />
                         </button>
@@ -156,7 +156,7 @@ export default function TeamsTile() {
                           aria-label="Regenerate code"
                           onClick={() => regen(t.id)}
                           data-testid={`team-regen-${t.id}`}
-                          className="grid h-11 w-11 place-items-center border-2 border-black bg-white shadow-brutal-sm hover:bg-zinc-50"
+                          className="grid h-11 w-11 place-items-center rounded-2xl border border-[#E1D9C6] rounded-xl bg-white shadow-soft hover:bg-zinc-50"
                         >
                           <RefreshCw size={14} />
                         </button>

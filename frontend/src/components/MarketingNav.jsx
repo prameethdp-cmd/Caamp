@@ -7,18 +7,19 @@ const links = [
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
   { to: "/privacy", label: "Privacy" },
+  { to: "/terms", label: "Terms" },
 ];
 
 export default function MarketingNav() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-black bg-[#050505] text-white">
+    <header className="sticky top-0 z-40 border-b border-[#E1D9C6] bg-[#F4F0E6]/85 backdrop-blur">
       <div className="container-app flex h-16 items-center justify-between">
         <Link to="/" className="flex items-center gap-2" data-testid="marketing-logo">
-          <span className="grid h-9 w-9 place-items-center border-2 border-white bg-[#CCFF00] font-display text-2xl text-black">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#2E7D6B] font-display text-2xl leading-none text-white">
             C
           </span>
-          <span className="font-display text-2xl tracking-tight">CAAMP</span>
+          <span className="font-display text-2xl leading-none tracking-tight text-[#1A2530]">CAAMP</span>
         </Link>
         <nav className="hidden items-center gap-8 md:flex">
           {links.map((l) => (
@@ -27,8 +28,8 @@ export default function MarketingNav() {
               to={l.to}
               end={l.end}
               className={({ isActive }) =>
-                `font-head text-sm font-semibold uppercase tracking-wider transition ${
-                  isActive ? "text-[#CCFF00]" : "text-white hover:text-[#CCFF00]"
+                `font-head text-sm font-semibold transition ${
+                  isActive ? "text-[#2E7D6B]" : "text-[#4B5866] hover:text-[#1A2530]"
                 }`
               }
               data-testid={`marketing-nav-${l.label.toLowerCase()}`}
@@ -40,22 +41,18 @@ export default function MarketingNav() {
         <div className="hidden items-center gap-3 md:flex">
           <Link
             to="/login"
-            className="font-head text-sm font-semibold uppercase tracking-wider text-white hover:text-[#CCFF00]"
+            className="font-head text-sm font-semibold text-[#4B5866] hover:text-[#1A2530]"
             data-testid="marketing-signin-btn"
           >
             Sign in
           </Link>
-          <Link
-            to="/register"
-            className="border-2 border-white bg-[#CCFF00] px-4 py-2 font-head text-sm font-bold uppercase text-black shadow-brutal-lime transition active:translate-x-1 active:translate-y-1 active:shadow-none"
-            data-testid="marketing-getstarted-btn"
-          >
-            Get started
+          <Link to="/register" className="btn-primary text-sm" data-testid="marketing-getstarted-btn">
+            Start free
           </Link>
         </div>
         <button
           type="button"
-          className="grid h-10 w-10 place-items-center border-2 border-white md:hidden"
+          className="grid h-10 w-10 place-items-center rounded-xl border border-[#E1D9C6] bg-white md:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label="Toggle menu"
           data-testid="marketing-menu-toggle"
@@ -64,7 +61,7 @@ export default function MarketingNav() {
         </button>
       </div>
       {open && (
-        <div className="border-t-2 border-white/20 bg-black md:hidden">
+        <div className="border-t border-[#E1D9C6] bg-[#F4F0E6] md:hidden">
           <div className="container-app flex flex-col gap-2 py-4">
             {links.map((l) => (
               <NavLink
@@ -73,10 +70,10 @@ export default function MarketingNav() {
                 end={l.end}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
-                  `border-2 px-4 py-3 font-head text-base font-bold uppercase ${
+                  `rounded-xl border px-4 py-3 font-head text-base font-bold ${
                     isActive
-                      ? "border-[#CCFF00] bg-[#CCFF00] text-black"
-                      : "border-white/20 text-white"
+                      ? "border-[#2E7D6B] bg-[#DDEEE9] text-[#2E7D6B]"
+                      : "border-[#E1D9C6] bg-white text-[#1A2530]"
                   }`
                 }
                 data-testid={`marketing-nav-mobile-${l.label.toLowerCase()}`}
@@ -88,7 +85,7 @@ export default function MarketingNav() {
               <Link
                 to="/login"
                 onClick={() => setOpen(false)}
-                className="flex-1 border-2 border-white px-4 py-3 text-center font-head font-bold uppercase"
+                className="btn-outline flex-1 justify-center text-sm"
                 data-testid="marketing-signin-mobile-btn"
               >
                 Sign in
@@ -96,10 +93,10 @@ export default function MarketingNav() {
               <Link
                 to="/register"
                 onClick={() => setOpen(false)}
-                className="flex-1 border-2 border-white bg-[#CCFF00] px-4 py-3 text-center font-head font-bold uppercase text-black"
+                className="btn-primary flex-1 justify-center text-sm"
                 data-testid="marketing-getstarted-mobile-btn"
               >
-                Start
+                Start free
               </Link>
             </div>
           </div>

@@ -1,0 +1,29 @@
+{
+  "summary": "CAAMP v1.1 Wave 1 testing. Backend 42/42 pytest tests pass (pricing shape US/GB/DE/FR/IN/AU/CA/JP/MX/ZA/AE/SG/BR, legal-age for IN/US/DE/FR/AU/BR, athlete registration with dob + parent block, adult path). Frontend: /pricing verified — US default $49.99, +/- increment works, country switch to IN shows ₹499 base and ₹624 for 30 athletes, Pro card bg is #2E7D6B teal (rgb 46,125,107) with soft border #E1D9C6. /terms renders with 14 sections, footer link navigates correctly. /privacy contains 'in-app parental sign-up' phrasing. Home H1 reads 'The sports team OS built for the field.' — no old brutal caps, no 'actually afford' anywhere. Full register flow for a US minor (dob 2020-01-01) with parent block submitted successfully and landed on AthleteDashboard. IN age~15 kept minor block visible (min_age=18), IN age~20 hid it. Coach login (admin@caamp.app) still works, 12 tiles render, Teams tile navigates to Teams view.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CoachDashboard team switcher <select>", "issue": "React hydration warning: <span> cannot be a child of <option>. Same class of bug that iteration_1 flagged for FeesTile; the empty-state/label wraps a <span> inside <option>. Non-fatal but pollutes console.", "selector": "[data-testid='team-switcher'] option > span", "priority": "LOW"},
+      {"component": "Coach tile grid", "issue": "page.locator('[data-testid^=coach-tile-]').count() returned 24 while only 12 tiles render. Likely duplicated data-testid on nested icon/anchor or two elements sharing the same attribute. Functionally fine but breaks precise selector counting in tests.", "selector": "[data-testid^='coach-tile-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix hydration warning on CoachDashboard <select data-testid=team-switcher>: don't render <span> inside <option>; either wrap label as plain text or move helper markup outside the <select>.",
+    "Investigate why [data-testid^='coach-tile-'] matches 2x the number of tiles (probably an inner element also carrying a coach-tile-* testid)."
+  ],
+  "critical_code_review_comments": [
+    "server.py still uses deprecated @app.on_event startup/shutdown; migrate to lifespan handlers.",
+    "compute_pro_price returns floats for JP/IN/MX/AE etc — subtotal rounds via round(x, 2) which is fine because expected values are whole numbers; but for zero-decimal currencies (JPY) the .0/.00 formatting on FE could confuse users. Consider stripping decimals for JPY.",
+    "Register.jsx submits parent block whenever isMinor is true; make sure client-side isMinor computation uses same LEGAL_AGE table as the backend (already fetched via /api/meta/legal-age presumably, but verify — otherwise UX drift risk)."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py"],
+  "success_rate": {"backend": "100% (42/42)", "frontend": "100% of Wave 1 flows"},
+  "test_credentials": "admin@caamp.app / Admin123! (coach), athlete@caamp.app / Athlete123! (athlete). Test-created minor+parent accounts left in DB (ui_kid_*@test.app / ui_par_*@test.app).",
+  "seed_data_creation": "A few TEST_ users, teams, sessions, tasks, fees and ~2 minor+parent registration pairs created during automation. No cleanup performed (dev DB).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend suite at /app/backend/tests/backend_test.py has 42 tests and covers v1.1 pricing/legal-age/minor-registration. Frontend testids used: pricing-country-select, pricing-athletes-input/plus/minus/slider, plan-coach-pro, register-role-athlete, register-country, register-dob, register-minor-block, register-parent-{name,email,password}, register-submit, terms-section-*, privacy jump ids, coach-tile-* (note duplicate match issue), login-email/password/submit. Pricing endpoint shape is {supported_country, pricing:{...}, processor} — old d.currency top-level no longer exists; d.pricing.currency now. Paddle CTA and Google login remain stubbed (MOCKED)."
+}

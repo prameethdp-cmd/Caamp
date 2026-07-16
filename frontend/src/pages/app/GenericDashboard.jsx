@@ -18,9 +18,9 @@ export default function GenericDashboard() {
           Signed in as <span className="font-bold">{user?.name}</span> ({user?.role}).
         </p>
 
-        <div className="mt-10 border-2 border-black p-8 shadow-brutal">
+        <div className="mt-10 border border-[#E1D9C6] rounded-2xl p-8 shadow-soft">
           <div className="flex items-start gap-4">
-            <div className="grid h-14 w-14 place-items-center border-2 border-black bg-[#CCFF00]">
+            <div className="grid h-14 w-14 place-items-center border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white">
               {isParent ? <Baby size={26} strokeWidth={2.5} /> : <School size={26} strokeWidth={2.5} />}
             </div>
             <div>

@@ -3,44 +3,61 @@
 @tailwind utilities;
 
 :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 30%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84% 45%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --radius: 0.75rem;
+    /* Base — warm cream, easy on eyes, still outdoor-readable */
+    --bg: #F4F0E6;
+    --surface: #FFFFFF;
+    --surface-2: #EFEADF;
+    --ink: #1A2530;
+    --ink-2: #4B5866;
+    --line: #E1D9C6;
+    --line-soft: #EBE4D3;
 
-    /* CAAMP brand */
-    --caamp-red: 0 100% 45%;
-    --caamp-blue: 217 91% 50%;
-    --caamp-lime: 74 100% 50%;
-    --caamp-black: 0 0% 3%;
+    /* Brand */
+    --brand: #2E7D6B;        /* deep calm teal */
+    --brand-hover: #256456;
+    --brand-ink: #FFFFFF;
+    --brand-soft: #DDEEE9;   /* teal tint background */
+
+    --accent: #E58A4C;       /* warm terracotta highlight */
+    --accent-hover: #D67735;
+
+    --success: #3A8760;
+    --warn: #D08A3C;
+    --danger: #C24E4E;
+
+    /* shadcn tokens (kept for library components) */
+    --background: 42 41% 93%;
+    --foreground: 212 30% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 212 30% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 212 30% 15%;
+    --primary: 168 45% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 42 32% 90%;
+    --secondary-foreground: 212 30% 15%;
+    --muted: 42 32% 90%;
+    --muted-foreground: 212 15% 40%;
+    --accent-shad: 24 71% 60%;
+    --accent-foreground: 212 30% 15%;
+    --destructive: 0 55% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 41 32% 82%;
+    --input: 41 32% 82%;
+    --ring: 168 45% 33%;
+    --radius: 0.875rem;
 }
 
 * {
-    border-color: hsl(var(--border));
+    border-color: var(--line);
     -webkit-tap-highlight-color: transparent;
 }
 
 html,
 body {
     margin: 0;
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background: var(--bg);
+    color: var(--ink);
     font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -50,13 +67,14 @@ body {
 
 /* Font utility classes */
 .font-display {
-    font-family: "Anton", ui-sans-serif, Impact, sans-serif;
+    font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 800;
     letter-spacing: -0.02em;
-    text-transform: uppercase;
 }
 .font-head {
     font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
 }
 .font-body {
     font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
@@ -65,85 +83,158 @@ body {
     font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* Neo-brutalist shadow — hard 4px black drop */
-.shadow-brutal {
-    box-shadow: 4px 4px 0 0 #050505;
-}
-.shadow-brutal-lg {
-    box-shadow: 6px 6px 0 0 #050505;
-}
-.shadow-brutal-sm {
-    box-shadow: 2px 2px 0 0 #050505;
-}
+/* Soft elevation replaces the brutal drop-shadow */
+.shadow-brutal,
+.shadow-brutal-lg,
+.shadow-brutal-sm,
 .shadow-brutal-lime {
-    box-shadow: 4px 4px 0 0 #ccff00;
+    box-shadow:
+        0 1px 2px rgba(26, 37, 48, 0.04),
+        0 8px 24px -12px rgba(26, 37, 48, 0.14);
+}
+.shadow-soft {
+    box-shadow: 0 1px 2px rgba(26, 37, 48, 0.04), 0 6px 20px -10px rgba(26, 37, 48, 0.12);
+}
+.shadow-soft-lg {
+    box-shadow: 0 4px 8px rgba(26, 37, 48, 0.05), 0 20px 48px -18px rgba(26, 37, 48, 0.18);
 }
 
+/* Tap-scale for tiles */
 .tile-active {
     transition:
-        transform 120ms ease,
-        box-shadow 120ms ease;
+        transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 160ms ease,
+        border-color 160ms ease;
+    will-change: transform;
+}
+.tile-active:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 3px 6px rgba(26, 37, 48, 0.05), 0 16px 36px -14px rgba(26, 37, 48, 0.2);
 }
 .tile-active:active {
-    transform: translate(3px, 3px);
-    box-shadow: 1px 1px 0 0 #050505;
+    transform: translateY(0px) scale(0.985);
 }
 
-/* Grain overlay for dark marketing hero */
+/* Grain / marketing */
 .grain::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.08;
+    opacity: 0.06;
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.6'/></svg>");
 }
 
-/* selection */
 ::selection {
-    background: #ccff00;
-    color: #050505;
+    background: rgba(46, 125, 107, 0.25);
+    color: var(--ink);
 }
 
-/* remove Chrome's default input outline in favor of ring */
 input:focus,
 textarea:focus,
 select:focus {
     outline: none;
 }
 
-/* PWA safe area bottom */
+/* PWA safe area */
 .pb-safe {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
 
-/* Skeleton loader */
+/* Skeleton */
 @keyframes shimmer {
-    0% {
-        background-position: -400px 0;
-    }
-    100% {
-        background-position: 400px 0;
-    }
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
 }
 .skeleton {
-    background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 50%, #f4f4f5 75%);
+    background: linear-gradient(90deg, #EFEADF 25%, #DED5BF 50%, #EFEADF 75%);
     background-size: 400px 100%;
-    animation: shimmer 1.4s infinite linear;
+    animation: shimmer 1.6s infinite linear;
+    border-radius: 14px;
 }
 
 /* Slow marquee */
 @keyframes marquee {
-    from {
-        transform: translateX(0);
-    }
-    to {
-        transform: translateX(-50%);
-    }
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
 }
 .animate-marquee {
     animation: marquee 40s linear infinite;
+}
+
+/* Reusable components */
+.card {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(26, 37, 48, 0.04), 0 6px 20px -10px rgba(26, 37, 48, 0.10);
+}
+.tile {
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 1px 2px rgba(26, 37, 48, 0.04), 0 6px 20px -10px rgba(26, 37, 48, 0.10);
+}
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    border: 1px solid var(--line);
+}
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: var(--brand);
+    color: var(--brand-ink);
+    border-radius: 14px;
+    padding: 0.9rem 1.35rem;
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    box-shadow: 0 6px 20px -10px rgba(46, 125, 107, 0.7);
+    transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+.btn-primary:hover { background: var(--brand-hover); transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0) scale(0.985); }
+.btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 0.9rem 1.35rem;
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-weight: 700;
+    transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.btn-outline:hover { background: var(--surface); border-color: var(--ink); }
+.btn-outline:active { transform: scale(0.985); }
+
+.input-field {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.75rem 0.875rem;
+    font-family: "Manrope", sans-serif;
+    color: var(--ink);
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.input-field:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(46, 125, 107, 0.15);
 }
 
 @layer utilities {

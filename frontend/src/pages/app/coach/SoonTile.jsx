@@ -22,9 +22,9 @@ export default function SoonTile() {
         <Link to="/app" className="inline-flex items-center gap-2 font-head text-sm font-bold uppercase" data-testid="soon-back">
           <ChevronLeft size={16} /> Dashboard
         </Link>
-        <div className="mt-8 border-2 border-black p-10 shadow-brutal">
+        <div className="mt-8 border border-[#E1D9C6] rounded-2xl p-10 shadow-soft">
           <div className="flex items-start gap-5">
-            <div className="grid h-16 w-16 place-items-center border-2 border-black bg-[#CCFF00]">
+            <div className="grid h-16 w-16 place-items-center border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white">
               <Construction size={30} strokeWidth={2.5} />
             </div>
             <div>
@@ -37,7 +37,7 @@ export default function SoonTile() {
               <Link
                 to="/app"
                 data-testid="soon-return"
-                className="mt-6 inline-flex border-2 border-black bg-black px-5 py-3 font-head text-sm font-bold uppercase text-white shadow-brutal"
+                className="mt-6 inline-flex border border-[#1A2530] rounded-xl bg-[#1A2530] px-5 py-3 font-head text-sm font-bold uppercase text-white shadow-soft"
               >
                 Back to dashboard
               </Link>

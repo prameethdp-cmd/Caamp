@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ChevronLeft, Plus, Clock } from "lucide-react";
 
 const STATUS = [
-  { key: "present", label: "Present", color: "bg-[#CCFF00]" },
+  { key: "present", label: "Present", color: "bg-[#2E7D6B] text-white" },
   { key: "late", label: "Late", color: "bg-amber-300" },
   { key: "absent", label: "Absent", color: "bg-red-400 text-white" },
   { key: "excused", label: "Excused", color: "bg-sky-300" },
@@ -143,7 +143,7 @@ export default function AttendanceTile() {
                     type="button"
                     onClick={() => setSelected(s)}
                     data-testid={`attendance-session-${s.id}`}
-                    className={`inline-flex items-center gap-2 border-2 border-black px-3 py-2 font-mono text-xs uppercase ${
+                    className={`inline-flex items-center gap-2 border border-[#E1D9C6] rounded-full px-3 py-2 font-mono text-xs uppercase ${
                       selected?.id === s.id ? "bg-black text-white" : "bg-white"
                     }`}
                   >
@@ -156,7 +156,7 @@ export default function AttendanceTile() {
                   type="button"
                   onClick={() => setCreating((v) => !v)}
                   data-testid="attendance-new-session"
-                  className="inline-flex items-center gap-2 border-2 border-black bg-[#CCFF00] px-3 py-2 font-mono text-xs uppercase shadow-brutal-sm"
+                  className="inline-flex items-center gap-2 border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-3 py-2 font-mono text-xs uppercase shadow-soft"
                 >
                   <Plus size={14} /> New session
                 </button>
@@ -166,14 +166,14 @@ export default function AttendanceTile() {
                 onClick={saveAll}
                 disabled={busy || !selected || isLocked}
                 data-testid="attendance-save-all"
-                className="border-2 border-black bg-black px-4 py-3 font-head text-sm font-bold uppercase text-white shadow-brutal disabled:opacity-50"
+                className="border border-[#1A2530] rounded-xl bg-[#1A2530] px-4 py-3 font-head text-sm font-bold uppercase text-white shadow-soft disabled:opacity-50"
               >
                 {busy ? "Saving…" : "Save all"}
               </button>
             </div>
 
             {creating && (
-              <form onSubmit={createSession} className="mt-4 flex flex-wrap items-end gap-3 border-2 border-dashed border-black/40 p-4">
+              <form onSubmit={createSession} className="mt-4 flex flex-wrap items-end gap-3 border-2 border-dashed border-[#E1D9C6]/40 p-4">
                 <label className="block">
                   <span className="font-head text-xs font-bold uppercase tracking-widest">Scheduled at</span>
                   <input
@@ -182,13 +182,13 @@ export default function AttendanceTile() {
                     value={when}
                     onChange={(e) => setWhen(e.target.value)}
                     data-testid="attendance-when"
-                    className="mt-1 border-2 border-black px-3 py-2 font-body"
+                    className="mt-1 border border-[#E1D9C6] rounded-full px-3 py-2 font-body"
                   />
                 </label>
                 <button
                   type="submit"
                   data-testid="attendance-schedule"
-                  className="border-2 border-black bg-[#CCFF00] px-4 py-2 font-head text-sm font-bold uppercase shadow-brutal-sm"
+                  className="border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-4 py-2 font-head text-sm font-bold uppercase shadow-soft"
                 >
                   Schedule
                 </button>
@@ -209,7 +209,7 @@ export default function AttendanceTile() {
               {roster.map((m) => (
                 <div
                   key={m.id}
-                  className="flex flex-col gap-3 border-2 border-black bg-white p-3 shadow-brutal-sm md:flex-row md:items-center md:justify-between"
+                  className="flex flex-col gap-3 border border-[#E1D9C6] rounded-xl bg-white p-3 shadow-soft md:flex-row md:items-center md:justify-between"
                   data-testid={`attendance-row-${m.id}`}
                 >
                   <div>
@@ -226,7 +226,7 @@ export default function AttendanceTile() {
                         disabled={!selected || isLocked}
                         onClick={() => saveOne(m.id, s.key)}
                         data-testid={`attendance-mark-${m.id}-${s.key}`}
-                        className={`border-2 border-black px-3 py-2 font-head text-xs font-bold uppercase ${
+                        className={`border border-[#E1D9C6] rounded-full px-3 py-2 font-head text-xs font-bold uppercase ${
                           marks[m.id] === s.key ? s.color : "bg-white"
                         } disabled:opacity-40`}
                       >

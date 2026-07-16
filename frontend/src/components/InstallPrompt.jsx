@@ -19,9 +19,9 @@ export default function InstallPrompt() {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md border-2 border-black bg-white p-4 shadow-brutal">
+    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md border border-[#E1D9C6] rounded-xl bg-white p-4 shadow-soft">
       <div className="flex items-start gap-3">
-        <div className="grid h-10 w-10 place-items-center border-2 border-black bg-[#CCFF00]">
+        <div className="grid h-10 w-10 place-items-center border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white">
           <Download size={20} />
         </div>
         <div className="flex-1">
@@ -37,7 +37,7 @@ export default function InstallPrompt() {
                 await promptInstall();
                 setVisible(false);
               }}
-              className="border-2 border-black bg-black px-4 py-2 font-head text-sm font-bold uppercase text-white shadow-brutal-sm"
+              className="border border-[#1A2530] rounded-xl bg-[#1A2530] px-4 py-2 font-head text-sm font-bold uppercase text-white shadow-soft"
               data-testid="install-prompt-accept"
             >
               Install
@@ -48,7 +48,7 @@ export default function InstallPrompt() {
                 localStorage.setItem(KEY, String(Date.now()));
                 setVisible(false);
               }}
-              className="border-2 border-black bg-white px-4 py-2 font-head text-sm font-bold uppercase"
+              className="border border-[#E1D9C6] rounded-xl bg-white px-4 py-2 font-head text-sm font-bold uppercase"
               data-testid="install-prompt-dismiss"
             >
               Not now

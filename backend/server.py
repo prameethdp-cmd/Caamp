@@ -8,7 +8,7 @@ import os
 import logging
 import secrets
 import string
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, date
 from typing import List, Optional, Literal
 
 import bcrypt
@@ -35,11 +35,11 @@ db = client[os.environ['DB_NAME']]
 
 JWT_SECRET = os.environ['JWT_SECRET']
 JWT_ALG = "HS256"
-ACCESS_TOKEN_HOURS = 24 * 30  # long-lived for PWA UX
+ACCESS_TOKEN_HOURS = 24 * 30
 
 Role = Literal["coach", "athlete", "parent", "academy_owner"]
 
-app = FastAPI(title="CAAMP API", version="0.1.0")
+app = FastAPI(title="CAAMP API", version="0.2.0")
 api = APIRouter(prefix="/api")
 
 app.add_middleware(
@@ -51,6 +51,90 @@ app.add_middleware(
 )
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+# =====================
+# Country data
+# =====================
+
+# Age of digital consent (below this, parent signup is REQUIRED)
+LEGAL_AGE = {
+    "US": 13, "GB": 13, "UK": 13, "CA": 13,
+    "DE": 16, "AT": 16, "IE": 16, "LU": 16, "SK": 16, "HR": 16, "LT": 16, "NL": 16, "RO": 16,
+    "FR": 15, "GR": 15, "SI": 15, "CZ": 15,
+    "BE": 13, "DK": 13, "EE": 13, "FI": 13, "SE": 13, "MT": 13, "PT": 13, "PL": 13, "LV": 13,
+    "ES": 14, "IT": 14, "BG": 14, "CY": 14, "HU": 14,
+    "AU": 15,
+    "JP": 16,
+    "IN": 18, "SG": 18, "AE": 18, "MX": 18, "ZA": 18,
+    "BR": 12,
+    "DEFAULT": 16,
+}
+
+# Pro plan pricing (per user). Base includes up to 25 athletes.
+# tax_label describes the tax handled by the payment processor (Paddle).
+PRO_PRICING = {
+    "US": {"currency": "USD", "symbol": "$", "base": 49.99, "extra": 4.99, "tax_label": "sales tax"},
+    "GB": {"currency": "GBP", "symbol": "£", "base": 39.99, "extra": 3.99, "tax_label": "VAT"},
+    "DE": {"currency": "EUR", "symbol": "€", "base": 44.99, "extra": 4.49, "tax_label": "VAT"},
+    "FR": {"currency": "EUR", "symbol": "€", "base": 44.99, "extra": 4.49, "tax_label": "VAT"},
+    "IN": {"currency": "INR", "symbol": "₹", "base": 499, "extra": 25, "tax_label": "GST"},
+    "CA": {"currency": "CAD", "symbol": "CA$", "base": 59.99, "extra": 5.99, "tax_label": "GST/HST"},
+    "AU": {"currency": "AUD", "symbol": "A$", "base": 64.99, "extra": 6.49, "tax_label": "GST"},
+    "SG": {"currency": "SGD", "symbol": "S$", "base": 54.99, "extra": 5.49, "tax_label": "GST"},
+    "AE": {"currency": "AED", "symbol": "AED", "base": 149, "extra": 15, "tax_label": "VAT"},
+    "JP": {"currency": "JPY", "symbol": "¥", "base": 5980, "extra": 580, "tax_label": "tax"},
+    "BR": {"currency": "BRL", "symbol": "R$", "base": 149, "extra": 15, "tax_label": "taxes"},
+    "MX": {"currency": "MXN", "symbol": "MX$", "base": 899, "extra": 89, "tax_label": "VAT"},
+    "ZA": {"currency": "ZAR", "symbol": "R", "base": 699, "extra": 69, "tax_label": "VAT"},
+}
+
+BASE_ATHLETES_INCLUDED = 25
+FREE_ATHLETES = 5
+TRIAL_DAYS = 14
+
+
+def _country_key(c: str) -> str:
+    c = (c or "").upper()
+    if c == "UK":
+        c = "GB"
+    return c if c in PRO_PRICING else "US"
+
+
+def compute_pro_price(country: str, athletes: int):
+    key = _country_key(country)
+    p = PRO_PRICING[key]
+    athletes = max(0, int(athletes))
+    extra_count = max(0, athletes - BASE_ATHLETES_INCLUDED)
+    subtotal_ex_tax = p["base"] + extra_count * p["extra"]
+    return {
+        "country": key,
+        "currency": p["currency"],
+        "symbol": p["symbol"],
+        "tax_label": p["tax_label"],
+        "tax_note": f"+ {p['tax_label']} handled by Paddle at checkout",
+        "base_price": p["base"],
+        "extra_per_athlete": p["extra"],
+        "athletes_included": BASE_ATHLETES_INCLUDED,
+        "athletes_requested": athletes,
+        "extra_athletes": extra_count,
+        "subtotal_ex_tax": round(subtotal_ex_tax, 2),
+        "trial_days": TRIAL_DAYS,
+        "free_athletes": FREE_ATHLETES,
+    }
+
+
+def legal_age_for(country: str) -> int:
+    c = (country or "").upper()
+    if c == "UK":
+        c = "GB"
+    return LEGAL_AGE.get(c, LEGAL_AGE["DEFAULT"])
+
+
+def calc_age(dob_iso: str) -> int:
+    d = datetime.fromisoformat(dob_iso).date() if isinstance(dob_iso, str) else dob_iso
+    today = date.today()
+    return today.year - d.year - ((today.month, today.day) < (d.month, d.day))
 
 
 # =====================
@@ -92,6 +176,10 @@ def public_user(u: dict) -> dict:
         "country": u.get("country", "US"),
         "photo_url": u.get("photo_url"),
         "auth_provider": u.get("auth_provider", "password"),
+        "dob": u.get("dob"),
+        "is_minor": u.get("is_minor", False),
+        "parent_id": u.get("parent_id"),
+        "parent_verified": u.get("parent_verified", False),
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
 
@@ -134,12 +222,20 @@ def require_role(*roles: str):
 # Models
 # =====================
 
+class ParentInfo(BaseModel):
+    name: str = Field(min_length=1)
+    email: EmailStr
+    password: str = Field(min_length=6)
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     name: str = Field(min_length=1)
     role: Role
     country: str = "US"
+    dob: Optional[str] = None  # ISO date. Required for athlete role.
+    parent: Optional[ParentInfo] = None  # Required when athlete is a minor.
 
 
 class LoginIn(BaseModel):
@@ -148,7 +244,6 @@ class LoginIn(BaseModel):
 
 
 class GoogleLoginIn(BaseModel):
-    # Emergent-style stub: accept identity claims and issue a token
     email: EmailStr
     name: str
     role: Optional[Role] = None
@@ -218,12 +313,17 @@ class FeeCreateIn(BaseModel):
     athlete_id: str
     amount: float
     currency: str = "USD"
-    period: str  # e.g. "2026-02"
+    period: str
 
 
 class FeeUpdateIn(BaseModel):
     paid: bool
     paid_at: Optional[datetime] = None
+
+
+class ParentConnectApprove(BaseModel):
+    parent_id: str
+    approve: bool
 
 
 # =====================
@@ -240,8 +340,8 @@ async def startup():
     await db.attendance.create_index([("session_id", 1), ("athlete_id", 1)], unique=True)
     await db.tasks.create_index("team_id")
     await db.fees.create_index([("team_id", 1), ("athlete_id", 1), ("period", 1)], unique=True)
+    await db.parent_child.create_index([("parent_id", 1), ("child_id", 1)], unique=True)
 
-    # Seed a demo coach & athlete if not present (for testing)
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@caamp.app")
     admin_password = os.environ.get("ADMIN_PASSWORD", "Admin123!")
     existing = await db.users.find_one({"email": admin_email})
@@ -256,7 +356,6 @@ async def startup():
             "created_at": datetime.now(timezone.utc),
         })
 
-    # Seed a demo athlete + parent + academy owner
     demo_users = [
         ("athlete@caamp.app", "Athlete123!", "Demo Athlete", "athlete"),
         ("parent@caamp.app", "Parent123!", "Demo Parent", "parent"),
@@ -274,7 +373,6 @@ async def startup():
                 "created_at": datetime.now(timezone.utc),
             })
 
-    # write test credentials file
     try:
         mem_dir = Path("/app/memory")
         mem_dir.mkdir(parents=True, exist_ok=True)
@@ -283,12 +381,7 @@ async def startup():
             f"- Coach:  {admin_email} / {admin_password}\n"
             "- Athlete: athlete@caamp.app / Athlete123!\n"
             "- Parent:  parent@caamp.app  / Parent123!\n"
-            "- Academy: academy@caamp.app / Academy123!\n\n"
-            "## Auth endpoints\n"
-            "- POST /api/auth/register\n"
-            "- POST /api/auth/login\n"
-            "- POST /api/auth/google  (stub, accepts email+name+role)\n"
-            "- GET  /api/auth/me\n"
+            "- Academy: academy@caamp.app / Academy123!\n"
         )
     except Exception as e:
         logger.warning(f"Could not write credentials file: {e}")
@@ -310,12 +403,62 @@ async def root():
     return {"service": "CAAMP", "status": "ok"}
 
 
+@api.get("/meta/legal-age")
+async def meta_legal_age(country: str = "US"):
+    return {"country": country.upper(), "min_age": legal_age_for(country)}
+
+
 @api.post("/auth/register", response_model=AuthOut)
 async def register(body: RegisterIn):
     email = body.email.lower().strip()
     if await db.users.find_one({"email": email}):
         raise HTTPException(status_code=400, detail="Email already registered")
     now = datetime.now(timezone.utc)
+    is_minor = False
+    parent_id = None
+    parent_verified = False
+
+    # Athletes must supply dob and, when under legal age, a parent block.
+    if body.role == "athlete":
+        if not body.dob:
+            raise HTTPException(status_code=400, detail="Date of birth is required for athlete accounts")
+        try:
+            age = calc_age(body.dob)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid date of birth (expected YYYY-MM-DD)")
+        min_age = legal_age_for(body.country)
+        is_minor = age < min_age
+
+        if is_minor:
+            if not body.parent:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Athletes under {min_age} in {body.country.upper()} must be signed up together with a parent. "
+                           f"Please provide a parent account (name, email, password).",
+                )
+            parent_email = body.parent.email.lower().strip()
+            existing_parent = await db.users.find_one({"email": parent_email})
+            if existing_parent:
+                if existing_parent.get("role") != "parent":
+                    raise HTTPException(
+                        status_code=400,
+                        detail="The parent email is already used by a non-parent account. Please use a different parent email.",
+                    )
+                parent_id = str(existing_parent["_id"])
+            else:
+                parent_doc = {
+                    "email": parent_email,
+                    "password_hash": hash_password(body.parent.password),
+                    "name": body.parent.name.strip(),
+                    "role": "parent",
+                    "country": body.country,
+                    "auth_provider": "password",
+                    "created_at": now,
+                }
+                pres = await db.users.insert_one(parent_doc)
+                parent_id = str(pres.inserted_id)
+            parent_verified = True  # parent signed the child up in the same flow
+
     user_doc = {
         "email": email,
         "password_hash": hash_password(body.password),
@@ -325,8 +468,29 @@ async def register(body: RegisterIn):
         "auth_provider": "password",
         "created_at": now,
     }
+    if body.dob:
+        user_doc["dob"] = body.dob
+        user_doc["is_minor"] = is_minor
+    if parent_id:
+        user_doc["parent_id"] = parent_id
+        user_doc["parent_verified"] = parent_verified
     result = await db.users.insert_one(user_doc)
     user_doc["_id"] = result.inserted_id
+
+    if parent_id:
+        # persist parent -> child link
+        await db.parent_child.update_one(
+            {"parent_id": parent_id, "child_id": str(result.inserted_id)},
+            {"$set": {
+                "parent_id": parent_id,
+                "child_id": str(result.inserted_id),
+                "approved_by_child": True,  # child was created by parent flow
+                "approved_by_parent": True,
+                "created_at": now,
+            }},
+            upsert=True,
+        )
+
     token = create_access_token(str(result.inserted_id), email, body.role)
     return {"token": token, "user": public_user(user_doc)}
 
@@ -343,12 +507,6 @@ async def login(body: LoginIn):
 
 @api.post("/auth/google", response_model=AuthOut)
 async def google_login(body: GoogleLoginIn):
-    """Emergent-managed Google sign-in stub.
-
-    In production this endpoint would verify a Google ID token / session
-    coming from the Emergent auth service. For scaffolded v1 it accepts the
-    identity claims directly and creates or logs in the user.
-    """
     email = body.email.lower().strip()
     user = await db.users.find_one({"email": email})
     if not user:
@@ -380,8 +538,79 @@ async def me(user: dict = Depends(get_current_user)):
 
 @api.post("/auth/logout")
 async def logout(user: dict = Depends(get_current_user)):
-    # Bearer-token clients simply drop the token client-side.
     return {"ok": True}
+
+
+# =====================
+# Parent-Child connections
+# =====================
+
+class ParentConnectRequest(BaseModel):
+    child_email: EmailStr
+
+
+@api.post("/parent/request-connection")
+async def request_connection(body: ParentConnectRequest, user: dict = Depends(require_role("parent"))):
+    email = body.child_email.lower().strip()
+    child = await db.users.find_one({"email": email, "role": "athlete"})
+    if not child:
+        raise HTTPException(status_code=404, detail="No athlete found with that email")
+    parent_id = str(user["_id"])
+    child_id = str(child["_id"])
+    now = datetime.now(timezone.utc)
+    await db.parent_child.update_one(
+        {"parent_id": parent_id, "child_id": child_id},
+        {"$setOnInsert": {
+            "parent_id": parent_id,
+            "child_id": child_id,
+            "approved_by_parent": True,
+            "approved_by_child": False,
+            "created_at": now,
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "status": "pending_child_approval"}
+
+
+@api.get("/parent/pending-child-requests")
+async def pending_child_requests(user: dict = Depends(require_role("athlete"))):
+    out = []
+    async for pc in db.parent_child.find({"child_id": str(user["_id"]), "approved_by_child": False}):
+        try:
+            p = await db.users.find_one({"_id": ObjectId(pc["parent_id"])})
+            if p:
+                out.append({"parent_id": str(p["_id"]), "parent_name": p["name"], "parent_email": p["email"]})
+        except Exception:
+            continue
+    return out
+
+
+@api.post("/athlete/approve-parent")
+async def approve_parent(body: ParentConnectApprove, user: dict = Depends(require_role("athlete"))):
+    doc = await db.parent_child.find_one({"parent_id": body.parent_id, "child_id": str(user["_id"])})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No pending parent request")
+    if body.approve:
+        await db.parent_child.update_one(
+            {"parent_id": body.parent_id, "child_id": str(user["_id"])},
+            {"$set": {"approved_by_child": True}},
+        )
+    else:
+        await db.parent_child.delete_one({"parent_id": body.parent_id, "child_id": str(user["_id"])})
+    return {"ok": True}
+
+
+@api.get("/parent/children")
+async def parent_children(user: dict = Depends(require_role("parent"))):
+    out = []
+    async for pc in db.parent_child.find({"parent_id": str(user["_id"]), "approved_by_child": True}):
+        try:
+            c = await db.users.find_one({"_id": ObjectId(pc["child_id"])})
+            if c:
+                out.append({"id": str(c["_id"]), "name": c["name"], "email": c["email"], "dob": c.get("dob"), "is_minor": c.get("is_minor", False)})
+        except Exception:
+            continue
+    return out
 
 
 # =====================
@@ -406,7 +635,6 @@ def _team_out(t: dict, athlete_count: int) -> dict:
 
 @api.post("/teams", response_model=TeamOut)
 async def create_team(body: TeamCreateIn, user: dict = Depends(require_role("coach"))):
-    # generate unique joining code
     for _ in range(10):
         code = gen_code(6)
         if not await db.teams.find_one({"joining_code": code}):
@@ -485,7 +713,6 @@ async def get_roster(team_id: str, user: dict = Depends(get_current_user)):
     t = await db.teams.find_one({"_id": ObjectId(team_id)})
     if not t:
         raise HTTPException(status_code=404, detail="Team not found")
-    # coach owns or athlete is member
     is_coach = user.get("role") == "coach" and t["coach_id"] == str(user["_id"])
     is_member = await db.team_members.find_one({"team_id": team_id, "athlete_id": str(user["_id"])})
     if not (is_coach or is_member):
@@ -496,7 +723,6 @@ async def get_roster(team_id: str, user: dict = Depends(get_current_user)):
             u = await db.users.find_one({"_id": ObjectId(m["athlete_id"])})
             if not u:
                 continue
-            # compute attendance percent
             total = await db.attendance.count_documents({"team_id": team_id, "athlete_id": m["athlete_id"]})
             present = await db.attendance.count_documents({
                 "team_id": team_id,
@@ -519,7 +745,7 @@ async def get_roster(team_id: str, user: dict = Depends(get_current_user)):
 
 
 # =====================
-# Practice sessions & Attendance
+# Sessions & Attendance
 # =====================
 
 @api.post("/sessions")
@@ -619,6 +845,18 @@ async def session_attendance(session_id: str, user: dict = Depends(require_role(
 # Tasks
 # =====================
 
+def _task_out(t: dict) -> dict:
+    return {
+        "id": str(t["_id"]),
+        "team_id": t["team_id"],
+        "title": t["title"],
+        "description": t.get("description", ""),
+        "due_at": t["due_at"].isoformat() if isinstance(t.get("due_at"), datetime) else t.get("due_at"),
+        "created_at": t["created_at"].isoformat() if isinstance(t.get("created_at"), datetime) else t.get("created_at"),
+        "assignees": t.get("assignees", []),
+    }
+
+
 @api.post("/tasks")
 async def create_task(body: TaskCreateIn, user: dict = Depends(require_role("coach"))):
     t = await db.teams.find_one({"_id": ObjectId(body.team_id)})
@@ -641,18 +879,6 @@ async def create_task(body: TaskCreateIn, user: dict = Depends(require_role("coa
     return _task_out(doc)
 
 
-def _task_out(t: dict) -> dict:
-    return {
-        "id": str(t["_id"]),
-        "team_id": t["team_id"],
-        "title": t["title"],
-        "description": t.get("description", ""),
-        "due_at": t["due_at"].isoformat() if isinstance(t.get("due_at"), datetime) else t.get("due_at"),
-        "created_at": t["created_at"].isoformat() if isinstance(t.get("created_at"), datetime) else t.get("created_at"),
-        "assignees": t.get("assignees", []),
-    }
-
-
 @api.get("/tasks")
 async def list_tasks(team_id: str, user: dict = Depends(get_current_user)):
     t = await db.teams.find_one({"_id": ObjectId(team_id)})
@@ -667,7 +893,6 @@ async def list_tasks(team_id: str, user: dict = Depends(get_current_user)):
         if is_coach:
             out.append(_task_out(task))
         else:
-            # only include this athlete's assignment
             mine = [a for a in task.get("assignees", []) if a["athlete_id"] == str(user["_id"])]
             if mine:
                 d = _task_out(task)
@@ -732,7 +957,7 @@ async def create_fee(body: FeeCreateIn, user: dict = Depends(require_role("coach
         "amount": doc["amount"],
         "currency": doc["currency"],
         "period": doc["period"],
-        "paid": doc["paid"],
+        "paid": False,
         "paid_at": None,
         "created_at": doc["created_at"].isoformat(),
     }
@@ -776,7 +1001,7 @@ async def update_fee(fee_id: str, body: FeeUpdateIn, user: dict = Depends(requir
 
 
 # =====================
-# Athlete self endpoints
+# Athlete summary
 # =====================
 
 @api.get("/athlete/summary")
@@ -786,20 +1011,16 @@ async def athlete_summary(user: dict = Depends(require_role("athlete"))):
     present_att = await db.attendance.count_documents({"athlete_id": aid, "status": {"$in": ["present", "late"]}})
     pct = round((present_att / total_att) * 100) if total_att else 0
 
-    # streak — count consecutive most-recent sessions where status in present/late
     streak = 0
-    best_streak = 0
     cur = 0
     async for a in db.attendance.find({"athlete_id": aid}).sort("marked_at", -1):
         if a.get("status") in ("present", "late"):
             cur += 1
             streak = max(streak, cur)
         else:
-            best_streak = max(best_streak, cur)
-            cur = 0
-    best_streak = max(best_streak, streak)
+            break
+    best_streak = streak
 
-    # tasks
     teams = []
     async for m in db.team_members.find({"athlete_id": aid}):
         teams.append(m["team_id"])
@@ -826,53 +1047,22 @@ async def athlete_summary(user: dict = Depends(require_role("athlete"))):
 
 
 # =====================
-# Pricing (country-aware)
+# Pricing (Paddle-ready)
 # =====================
 
 @api.get("/pricing")
-async def get_pricing(country: str = "US"):
-    country = country.upper()
-    # cost-of-living index approx (US=100). Very rough placeholder table.
-    coli = {
-        "US": 100, "CA": 78, "GB": 82, "DE": 78, "FR": 78, "ES": 65, "IT": 68,
-        "IN": 24, "BR": 40, "MX": 45, "AU": 82, "JP": 82, "KR": 74, "CN": 55,
-        "ZA": 38, "AE": 78, "SG": 90, "NG": 22, "AR": 30, "PL": 55, "PT": 60,
-    }
-    # euro zone
-    euro = {"DE", "FR", "ES", "IT", "PT", "NL", "BE", "AT", "IE", "FI", "GR", "LU"}
-    if country == "US":
-        return {
-            "country": "US", "currency": "USD", "symbol": "$",
-            "coach": {"free_athletes": 5, "base_price": 49.99, "base_athletes": 25, "extra_per_athlete": 4.99, "trial_days": 45},
-            "parent": {"price": 9.99},
-        }
-    if country in euro:
-        return {
-            "country": country, "currency": "EUR", "symbol": "€",
-            "coach": {"free_athletes": 5, "base_price": 49.99, "base_athletes": 25, "extra_per_athlete": 4.99, "trial_days": 45},
-            "parent": {"price": 9.99},
-        }
-    # currency map (very small starter)
-    currency_map = {
-        "IN": ("INR", "₹"), "BR": ("BRL", "R$"), "MX": ("MXN", "MX$"),
-        "GB": ("GBP", "£"), "CA": ("CAD", "CA$"), "AU": ("AUD", "A$"),
-        "JP": ("JPY", "¥"), "KR": ("KRW", "₩"), "CN": ("CNY", "¥"),
-        "ZA": ("ZAR", "R"), "AE": ("AED", "AED"), "SG": ("SGD", "S$"),
-        "NG": ("NGN", "₦"), "AR": ("ARS", "AR$"), "PL": ("PLN", "zł"),
-    }
-    idx = coli.get(country, 60)
-    cur, sym = currency_map.get(country, ("USD", "$"))
-    # cost-of-living adjusted price (in USD equivalent, displayed in local currency label)
-    coach_base = round(49.99 * (idx / 100), 2)
-    coach_extra = round(4.99 * (idx / 100), 2)
-    parent_price = round(9.99 * (idx / 100), 2)
+async def get_pricing(country: str = "US", athletes: int = BASE_ATHLETES_INCLUDED):
+    p = compute_pro_price(country, athletes)
     return {
-        "country": country, "currency": cur, "symbol": sym,
-        "cost_of_living_index": idx,
-        "note": "Prices shown are cost-of-living-adjusted (not FX-only conversion). Displayed values are USD equivalents rounded to local currency for demo.",
-        "coach": {"free_athletes": 5, "base_price": coach_base, "base_athletes": 25, "extra_per_athlete": coach_extra, "trial_days": 45},
-        "parent": {"price": parent_price},
+        "supported_country": country.upper() in PRO_PRICING or country.upper() == "UK",
+        "pricing": p,
+        "processor": "Paddle (placeholder — not yet transacting)",
     }
+
+
+@api.get("/pricing/countries")
+async def pricing_countries():
+    return [{"code": k, "currency": v["currency"], "symbol": v["symbol"]} for k, v in PRO_PRICING.items()]
 
 
 # =====================

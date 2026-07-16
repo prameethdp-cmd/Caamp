@@ -91,7 +91,7 @@ export default function FeesTile() {
             type="button"
             onClick={() => setCreating((v) => !v)}
             data-testid="fees-new"
-            className="inline-flex items-center gap-2 border-2 border-black bg-[#CCFF00] px-4 py-3 font-head text-sm font-bold uppercase shadow-brutal"
+            className="inline-flex items-center gap-2 border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-4 py-3 font-head text-sm font-bold uppercase shadow-soft"
           >
             <Plus size={16} /> Record fee
           </button>
@@ -102,7 +102,7 @@ export default function FeesTile() {
         ) : (
           <>
             {creating && (
-              <form onSubmit={create} className="mt-6 border-2 border-black p-6 shadow-brutal">
+              <form onSubmit={create} className="mt-6 border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">
                 <div className="grid gap-3 md:grid-cols-4">
                   <label className="block md:col-span-2">
                     <span className="font-head text-xs font-bold uppercase tracking-widest">Athlete</span>
@@ -110,7 +110,7 @@ export default function FeesTile() {
                       value={athleteId}
                       onChange={(e) => setAthleteId(e.target.value)}
                       data-testid="fees-athlete"
-                      className="mt-1 w-full border-2 border-black px-3 py-3"
+                      className="mt-1 w-full border border-[#E1D9C6] px-3 py-3"
                     >
                       {roster.map((m) => (
                         <option key={m.id} value={m.id}>{m.name}</option>
@@ -126,7 +126,7 @@ export default function FeesTile() {
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       data-testid="fees-amount"
-                      className="mt-1 w-full border-2 border-black px-3 py-3"
+                      className="mt-1 w-full border border-[#E1D9C6] px-3 py-3"
                     />
                   </label>
                   <label className="block">
@@ -135,7 +135,7 @@ export default function FeesTile() {
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value)}
                       data-testid="fees-currency"
-                      className="mt-1 w-full border-2 border-black px-3 py-3"
+                      className="mt-1 w-full border border-[#E1D9C6] px-3 py-3"
                     >
                       {CURRENCIES.map((c) => (
                         <option key={c}>{c}</option>
@@ -149,14 +149,14 @@ export default function FeesTile() {
                       value={period}
                       onChange={(e) => setPeriod(e.target.value)}
                       data-testid="fees-period"
-                      className="mt-1 w-full border-2 border-black px-3 py-3 font-mono"
+                      className="mt-1 w-full border border-[#E1D9C6] px-3 py-3 font-mono"
                     />
                   </label>
                 </div>
                 <button
                   type="submit"
                   data-testid="fees-submit"
-                  className="mt-4 border-2 border-black bg-black px-6 py-3 font-head text-sm font-bold uppercase text-white shadow-brutal"
+                  className="mt-4 border border-[#1A2530] rounded-xl bg-[#1A2530] px-6 py-3 font-head text-sm font-bold uppercase text-white shadow-soft"
                 >
                   Record fee
                 </button>
@@ -165,14 +165,14 @@ export default function FeesTile() {
 
             <div className="mt-6 space-y-2">
               {fees.length === 0 && !creating && (
-                <div className="border-2 border-dashed border-black/40 p-8 text-center">
+                <div className="border-2 border-dashed border-[#E1D9C6]/40 p-8 text-center">
                   <p className="font-head text-lg">No fees recorded yet.</p>
                 </div>
               )}
               {fees.map((f) => (
                 <div
                   key={f.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border-2 border-black bg-white p-4 shadow-brutal-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 border border-[#E1D9C6] rounded-xl bg-white p-4 shadow-soft"
                   data-testid={`fee-row-${f.id}`}
                 >
                   <div>
@@ -191,8 +191,8 @@ export default function FeesTile() {
                     type="button"
                     onClick={() => togglePaid(f)}
                     data-testid={`fee-toggle-${f.id}`}
-                    className={`inline-flex items-center gap-1 border-2 border-black px-3 py-2 font-head text-xs font-bold uppercase ${
-                      f.paid ? "bg-[#CCFF00]" : "bg-white"
+                    className={`inline-flex items-center gap-1 border border-[#E1D9C6] rounded-full px-3 py-2 font-head text-xs font-bold uppercase ${
+                      f.paid ? "bg-[#2E7D6B] text-white" : "bg-white"
                     }`}
                   >
                     {f.paid ? <Check size={14} /> : <X size={14} />} {f.paid ? "Paid" : "Mark paid"}

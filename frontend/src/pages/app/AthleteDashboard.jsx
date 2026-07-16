@@ -61,7 +61,7 @@ export default function AthleteDashboard() {
 
         {/* Join team */}
         <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <div className="border-2 border-black p-6 shadow-brutal">
+          <div className="border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">
             <p className="font-mono text-xs uppercase tracking-widest text-black/60">Join a team</p>
             <div className="mt-2 flex items-center gap-2">
               <h2 className="font-display text-3xl">GOT A CODE?</h2>
@@ -74,21 +74,21 @@ export default function AthleteDashboard() {
                 placeholder="ABC123"
                 maxLength={6}
                 data-testid="athlete-join-code-input"
-                className="flex-1 border-2 border-black bg-white px-3 py-3 font-mono text-lg font-black uppercase tracking-widest"
+                className="flex-1 border border-[#E1D9C6] rounded-xl bg-white px-3 py-3 font-mono text-lg font-black uppercase tracking-widest"
               />
               <button
                 type="button"
                 onClick={join}
                 disabled={busy || joinCode.length < 4}
                 data-testid="athlete-join-submit"
-                className="border-2 border-black bg-black px-5 py-3 font-head text-sm font-bold uppercase text-white shadow-brutal disabled:opacity-50"
+                className="border border-[#1A2530] rounded-xl bg-[#1A2530] px-5 py-3 font-head text-sm font-bold uppercase text-white shadow-soft disabled:opacity-50"
               >
                 {busy ? "Joining…" : "Join"}
               </button>
             </div>
           </div>
 
-          <div className="border-2 border-black p-6 shadow-brutal">
+          <div className="border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">
             <p className="font-mono text-xs uppercase tracking-widest text-black/60">Your teams</p>
             <h2 className="mt-2 font-display text-3xl">SQUAD.</h2>
             <div className="mt-4 space-y-2">
@@ -100,14 +100,14 @@ export default function AthleteDashboard() {
               {teams.map((t) => (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between border-2 border-black bg-white px-3 py-2"
+                  className="flex items-center justify-between border border-[#E1D9C6] rounded-xl bg-white px-3 py-2"
                   data-testid={`athlete-team-${t.id}`}
                 >
                   <div>
                     <p className="font-head text-base font-bold">{t.name}</p>
                     <p className="font-mono text-xs uppercase text-black/60">{t.sport}</p>
                   </div>
-                  <span className="border-2 border-black bg-[#CCFF00] px-2 py-1 font-mono text-[10px] uppercase">
+                  <span className="border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-2 py-1 font-mono text-[10px] uppercase">
                     {t.athlete_count} on team
                   </span>
                 </div>
@@ -117,7 +117,7 @@ export default function AthleteDashboard() {
         </div>
 
         {/* Tasks preview */}
-        <div className="mt-8 border-2 border-black p-6 shadow-brutal">
+        <div className="mt-8 border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">
           <div className="flex items-center justify-between">
             <div>
               <p className="font-mono text-xs uppercase tracking-widest text-black/60">Tasks</p>
@@ -125,7 +125,7 @@ export default function AthleteDashboard() {
                 {summary?.tasks_open ?? 0} OPEN · {summary?.tasks_done ?? 0} DONE
               </h2>
             </div>
-            <span className="border-2 border-black bg-[#CCFF00] px-3 py-1 font-mono text-xs uppercase">
+            <span className="border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white px-3 py-1 font-mono text-xs uppercase">
               Coming next
             </span>
           </div>
@@ -141,10 +141,10 @@ export default function AthleteDashboard() {
 function StatCard({ label, value, icon: Icon, testid }) {
   return (
     <div
-      className="flex flex-col items-start justify-between border-2 border-black bg-white p-4 shadow-brutal-sm"
+      className="flex flex-col items-start justify-between border border-[#E1D9C6] rounded-xl bg-white p-4 shadow-soft"
       data-testid={testid}
     >
-      <div className="grid h-10 w-10 place-items-center border-2 border-black bg-[#CCFF00]">
+      <div className="grid h-10 w-10 place-items-center border border-[#2E7D6B] rounded-xl bg-[#2E7D6B] text-white">
         <Icon size={18} strokeWidth={2.5} />
       </div>
       <p className="mt-4 font-display text-4xl leading-none">{value}</p>
