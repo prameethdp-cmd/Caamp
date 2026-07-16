@@ -3,9 +3,10 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
+import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
 
 export default function Login() {
-  const { login, googleLogin } = useAuth();
+  const { login } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const [email, setEmail] = useState("");
@@ -26,22 +27,8 @@ export default function Login() {
     }
   };
 
-  const google = async () => {
-    const name = window.prompt("Google sign-in stub — enter your name:", "");
-    if (!name) return;
-    const emailPrompt = window.prompt("Enter your Google email:", "");
-    if (!emailPrompt) return;
-    setBusy(true);
-    const res = await googleLogin({ email: emailPrompt.trim(), name });
-    setBusy(false);
-    if (res.ok) {
-      toast.success(`Welcome, ${res.user.name}`);
-      nav("/app", { replace: true });
-    } else if (res.error === "role_required") {
-      toast.error("New Google account — please Register with your role first.");
-    } else {
-      toast.error(res.error);
-    }
+  const google = () => {
+    startEmergentGoogleLogin();
   };
 
   return (

@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ArrowLeft, ClipboardList, Trophy, Baby, School, Info } from "lucide-react";
+import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
 
 const ROLES = [
   { key: "coach", label: "Coach", icon: ClipboardList, blurb: "I run one or more teams" },
@@ -26,7 +27,7 @@ function calcAge(dobStr) {
 }
 
 export default function Register() {
-  const { register, googleLogin } = useAuth();
+  const { register } = useAuth();
   const nav = useNavigate();
   const [role, setRole] = useState("coach");
   const [name, setName] = useState("");
@@ -77,20 +78,8 @@ export default function Register() {
     }
   };
 
-  const google = async () => {
-    const gname = window.prompt("Google sign-up stub — enter your name:", "");
-    if (!gname) return;
-    const gemail = window.prompt("Enter your Google email:", "");
-    if (!gemail) return;
-    setBusy(true);
-    const res = await googleLogin({ email: gemail.trim(), name: gname, role, country });
-    setBusy(false);
-    if (res.ok) {
-      toast.success(`Welcome, ${res.user.name}`);
-      nav("/app", { replace: true });
-    } else {
-      toast.error(res.error);
-    }
+  const google = () => {
+    startEmergentGoogleLogin({ role, country });
   };
 
   return (

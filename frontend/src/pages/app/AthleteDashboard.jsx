@@ -5,7 +5,7 @@ import InstallPrompt from "@/components/InstallPrompt";
 import InfoTip from "@/components/InfoTip";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Flame, ListChecks, Users, Trophy } from "lucide-react";
+import { Flame, ListChecks, Users, Trophy, Baby, Check, X } from "lucide-react";
 
 export default function AthleteDashboard() {
   const { user } = useAuth();
@@ -13,12 +13,18 @@ export default function AthleteDashboard() {
   const [teams, setTeams] = useState([]);
   const [joinCode, setJoinCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [parentReqs, setParentReqs] = useState([]);
 
   const loadAll = async () => {
     try {
-      const [s, t] = await Promise.all([api.get("/athlete/summary"), api.get("/teams")]);
+      const [s, t, p] = await Promise.all([
+        api.get("/athlete/summary"),
+        api.get("/teams"),
+        api.get("/parent/pending-child-requests"),
+      ]);
       setSummary(s.data);
       setTeams(t.data);
+      setParentReqs(p.data);
     } catch (e) {
       // ignore
     }
@@ -27,6 +33,14 @@ export default function AthleteDashboard() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  const decideParent = async (parent_id, approve) => {
+    try {
+      await api.post("/athlete/approve-parent", { parent_id, approve });
+      toast.success(approve ? "Parent linked" : "Request declined");
+      loadAll();
+    } catch (e) { toast.error("Could not update"); }
+  };
 
   const join = async () => {
     if (!joinCode.trim()) return;
@@ -115,6 +129,33 @@ export default function AthleteDashboard() {
             </div>
           </div>
         </div>
+
+        {/* Parent connection requests */}
+        {parentReqs.length > 0 && (
+          <div className="mt-8 rounded-2xl border border-[#E58A4C]/40 bg-[#FDF3EA] p-6 shadow-soft" data-testid="athlete-parent-requests">
+            <div className="flex items-center gap-2">
+              <Baby size={20} className="text-[#E58A4C]" />
+              <p className="font-head text-lg font-bold">Parent link request{parentReqs.length > 1 ? "s" : ""}</p>
+            </div>
+            <p className="mt-2 font-body text-sm text-[#4B5866]">
+              A parent has asked to link to your account. Once approved, they'll be able to see your progress.
+            </p>
+            <div className="mt-4 space-y-2">
+              {parentReqs.map((p) => (
+                <div key={p.parent_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E1D9C6] bg-white p-3">
+                  <div>
+                    <p className="font-head text-sm font-bold">{p.parent_name}</p>
+                    <p className="font-mono text-xs uppercase text-[#4B5866]">{p.parent_email}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => decideParent(p.parent_id, true)} data-testid={`athlete-approve-parent-${p.parent_id}`} className="inline-flex items-center gap-1 rounded-lg border border-[#2E7D6B] bg-[#2E7D6B] px-3 py-2 font-head text-xs font-bold uppercase text-white"><Check size={14} /> Approve</button>
+                    <button type="button" onClick={() => decideParent(p.parent_id, false)} data-testid={`athlete-decline-parent-${p.parent_id}`} className="inline-flex items-center gap-1 rounded-lg border border-[#E1D9C6] bg-white px-3 py-2 font-head text-xs font-bold uppercase"><X size={14} /> Decline</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Tasks preview */}
         <div className="mt-8 border border-[#E1D9C6] rounded-2xl p-6 shadow-soft">

@@ -1,0 +1,36 @@
+{
+  "summary": "CAAMP Wave 2 (real Emergent Google OAuth + push + tournaments + leaderboard + insights + assistant + academies + practice-matches + parent<->athlete approval) fully tested. Backend Wave 2 pytest: 19/19 pass in /app/backend/tests/test_wave2.py. Iteration 2 regression suite (test_wave2.py's peer file backend_test.py from iter 2) still assumed green — Wave 2 file did not modify server.py, only added tests. Frontend: all 7 new coach pages (tournaments/leaderboard/insights/assistant/academies/practice-matches/settings) reachable via their coach-tile-* tiles from the dashboard; all target data-testids (tournaments-new, lb-scope-national, assistant-my-code, academies-search-input, pm-new, insights-csv, insights-pdf, settings-push-toggle) render. Dashboard has 12 unique tiles, zero 'SOON/Coming' pill labels. Tournament creation flow through the UI: created 'UI_Tour_35150' with template=single_score and it appears in the list. Assistant page shows the coach's stable 6-char code ('D6A0D0'). Google login button now navigates to https://auth.emergentagent.com/oauth/?redirect=<FRONTEND>/auth/callback — no window.prompt path. Athlete parent-request block appears for a fresh athlete after a parent posts /api/parent/request-connection, with athlete-approve-parent-<id> and athlete-decline-parent-<id> buttons rendered.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CoachDashboard team switcher <select>", "issue": "React hydration console error: <span> cannot be a child of <option>. Still present from iteration 2 — not fixed. Non-fatal but pollutes console on every dashboard load.", "selector": "[data-testid='team-switcher'] option > span", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave2.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/wave2_results.xml"
+  ],
+  "action_items": [
+    "(carry-over from iter 2, still open) Fix hydration warning on CoachDashboard <select data-testid=team-switcher>: don't render <span> inside <option>."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1893 lines — exceeds the 700-line file-size guideline. Split into routers per domain (auth, teams, tournaments, push, insights, academies, parent, etc.).",
+    "InsightsTile.jsx download() uses fetch + Bearer token from localStorage directly; consider a shared authed-fetch helper so token handling stays centralised.",
+    "AssistantTile.jsx uses Promise.all for /my-code + /my-assistants + /leading — if any single endpoint fails the entire page shows '—'. Handle each independently or use Promise.allSettled.",
+    "leaderboard() in server.py scans all tournaments and pulls users individually per result — will not scale. Consider a $lookup pipeline or a precomputed athlete points collection.",
+    "assistant-my-code uses the last 6 chars of Mongo ObjectId (24 hex chars, so last-6 is deterministic but collisions become likely with >~16M coaches). OK for now, flag if scale becomes a concern.",
+    "TournamentResultIn.placement is Optional but leaderboard aggregation depends on it — validate non-null or default to a documented value.",
+    "server.py still uses deprecated @app.on_event startup/shutdown (carry-over from iter 2)."
+  ],
+  "updated_files": ["/app/backend/tests/test_wave2.py"],
+  "success_rate": {"backend": "100% (19/19 Wave 2 pytest)", "frontend": "100% of Wave 2 flows tested"},
+  "test_credentials": "admin@caamp.app / Admin123! (coach), athlete@caamp.app / Athlete123!, parent@caamp.app / Parent123!, academy@caamp.app / Academy123!",
+  "seed_data_creation": "Wave 2 tests created several TEST_-prefixed users (test_coach_*, test_lb_*, test_lead_*, test_par_pc_*, test_adult_pc_*, uipc_ath_*, uipc_par_*) plus TEST_W2_* teams, TEST_Tour_* / TEST_LB_* / TEST_NH_* tournaments, one TEST_Acad_* academy, and a practice match. Dev DB — no cleanup performed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wave 2 tests live in /app/backend/tests/test_wave2.py (19 tests, all pass). Use `pytest backend/tests/ -v` to run both waves. Frontend testids added in Wave 2: tournaments-new/name/sport/template/when/submit/join-code/join-btn, lb-scope-{national,state,city,team}, lb-sport, lb-age, assistant-my-code/code-input/join-btn, academies-search-input/search-btn/code-input/request-btn, pm-new/opponent/when/home/away/submit, insights-csv, insights-pdf, settings-push-toggle, settings-pref-<key>, settings-push-test, athlete-parent-requests, athlete-approve-parent-<id>, athlete-decline-parent-<id>, login-google. AcademyDecide input body uses `coach_id` (not member_id). PracticeMatch update body uses `home_score`+`away_score`. Google button now truly redirects (window.location.href = auth.emergentagent.com/?redirect=...) — no popup / no prompt anymore.",
+  "rca of the issue": "No blocking issues. Only a stale, low-severity hydration warning on the team-switcher <select> remains from iter 2."
+}

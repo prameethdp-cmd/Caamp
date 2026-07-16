@@ -1066,6 +1066,826 @@ async def pricing_countries():
 
 
 # =====================
+# Emergent Google OAuth (real)
+# =====================
+
+import httpx  # noqa: E402
+
+
+@api.post("/auth/emergent-session")
+async def emergent_session(request: Request):
+    """Exchange an Emergent session_id (returned by the Emergent auth
+    redirect flow) for a CAAMP JWT. Body: { session_id: str, role?: str, country?: str }.
+    The frontend redirects to auth.emergentagent.com/?redirect=<FRONTEND_URL>/auth/callback,
+    the redirect lands back with #session_id=... in the fragment. The client posts
+    the fragment value here and we look up the user."""
+    body = await request.json()
+    session_id = (body or {}).get("session_id") or ""
+    role = (body or {}).get("role")
+    country = (body or {}).get("country") or "US"
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id required")
+    try:
+        async with httpx.AsyncClient(timeout=10) as ac:
+            r = await ac.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": session_id},
+            )
+        if r.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired Emergent session")
+        data = r.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Emergent auth lookup failed: {e}")
+
+    email = (data.get("email") or "").lower().strip()
+    name = (data.get("name") or email.split("@")[0]).strip()
+    picture = data.get("picture")
+    if not email:
+        raise HTTPException(status_code=502, detail="Emergent session missing email")
+
+    now = datetime.now(timezone.utc)
+    user = await db.users.find_one({"email": email})
+    if not user:
+        if not role:
+            raise HTTPException(status_code=400, detail="role_required")
+        doc = {
+            "email": email,
+            "password_hash": None,
+            "name": name,
+            "role": role,
+            "country": country,
+            "auth_provider": "emergent-google",
+            "photo_url": picture,
+            "created_at": now,
+        }
+        res = await db.users.insert_one(doc)
+        doc["_id"] = res.inserted_id
+        user = doc
+    else:
+        # keep photo/name fresh
+        await db.users.update_one(
+            {"_id": user["_id"]},
+            {"$set": {"photo_url": picture, "auth_provider": user.get("auth_provider") or "emergent-google"}},
+        )
+    token = create_access_token(str(user["_id"]), email, user.get("role", "coach"))
+    return {"token": token, "user": public_user(user)}
+
+
+# =====================
+# Web Push (VAPID)
+# =====================
+
+from pywebpush import webpush, WebPushException  # noqa: E402
+
+
+VAPID_PUBLIC = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:push@caamp.app")
+
+
+class PushSubscribeIn(BaseModel):
+    endpoint: str
+    keys: dict
+    expirationTime: Optional[int] = None
+
+
+class NotifPrefsIn(BaseModel):
+    practice_reminders: bool = True
+    task_updates: bool = True
+    tournament_alerts: bool = True
+    fee_reminders: bool = True
+
+
+@api.get("/push/public-key")
+async def push_public_key():
+    return {"public_key": VAPID_PUBLIC}
+
+
+@api.post("/push/subscribe")
+async def push_subscribe(body: PushSubscribeIn, user: dict = Depends(get_current_user)):
+    doc = {
+        "user_id": str(user["_id"]),
+        "endpoint": body.endpoint,
+        "keys": body.keys,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db.push_subs.update_one(
+        {"user_id": str(user["_id"]), "endpoint": body.endpoint},
+        {"$set": doc},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.post("/push/unsubscribe")
+async def push_unsubscribe(body: PushSubscribeIn, user: dict = Depends(get_current_user)):
+    await db.push_subs.delete_one({"user_id": str(user["_id"]), "endpoint": body.endpoint})
+    return {"ok": True}
+
+
+@api.post("/push/test")
+async def push_test(user: dict = Depends(get_current_user)):
+    """Send a test push notification to every device the current user is subscribed on."""
+    if not VAPID_PRIVATE:
+        raise HTTPException(status_code=500, detail="VAPID not configured")
+    sent, failed = 0, 0
+    async for s in db.push_subs.find({"user_id": str(user["_id"])}):
+        try:
+            webpush(
+                subscription_info={"endpoint": s["endpoint"], "keys": s["keys"]},
+                data='{"title":"CAAMP","body":"Notifications are working. See you on the field!"}',
+                vapid_private_key=VAPID_PRIVATE,
+                vapid_claims={"sub": VAPID_SUBJECT},
+            )
+            sent += 1
+        except WebPushException as e:
+            failed += 1
+            # if endpoint gone (410), remove it
+            if getattr(e, "response", None) is not None and e.response.status_code in (404, 410):
+                await db.push_subs.delete_one({"_id": s["_id"]})
+    return {"sent": sent, "failed": failed}
+
+
+@api.get("/notifications/prefs")
+async def get_prefs(user: dict = Depends(get_current_user)):
+    p = await db.notif_prefs.find_one({"user_id": str(user["_id"])})
+    if not p:
+        return {"practice_reminders": True, "task_updates": True, "tournament_alerts": True, "fee_reminders": True}
+    return {
+        "practice_reminders": p.get("practice_reminders", True),
+        "task_updates": p.get("task_updates", True),
+        "tournament_alerts": p.get("tournament_alerts", True),
+        "fee_reminders": p.get("fee_reminders", True),
+    }
+
+
+@api.post("/notifications/prefs")
+async def set_prefs(body: NotifPrefsIn, user: dict = Depends(get_current_user)):
+    await db.notif_prefs.update_one(
+        {"user_id": str(user["_id"])},
+        {"$set": {**body.dict(), "user_id": str(user["_id"])}},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+# =====================
+# Assistant Coach
+# =====================
+
+class AssistantJoinIn(BaseModel):
+    code: str
+
+
+@api.get("/assistant/my-code")
+async def my_assistant_code(user: dict = Depends(require_role("coach"))):
+    """Every coach has a stable assistant code — the last 6 chars of their id (upper)."""
+    code = str(user["_id"])[-6:].upper()
+    return {"code": code}
+
+
+@api.post("/assistant/join")
+async def assistant_join(body: AssistantJoinIn, user: dict = Depends(require_role("coach"))):
+    code = body.code.strip().upper()
+    # find lead coach whose last 6 id chars match
+    lead = None
+    async for c in db.users.find({"role": "coach"}):
+        if str(c["_id"])[-6:].upper() == code:
+            lead = c
+            break
+    if not lead:
+        raise HTTPException(status_code=404, detail="No coach found with that code")
+    if str(lead["_id"]) == str(user["_id"]):
+        raise HTTPException(status_code=400, detail="Cannot assist yourself")
+    now = datetime.now(timezone.utc)
+    await db.assistants.update_one(
+        {"lead_id": str(lead["_id"]), "assistant_id": str(user["_id"])},
+        {"$set": {
+            "lead_id": str(lead["_id"]),
+            "assistant_id": str(user["_id"]),
+            "created_at": now,
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "lead": {"id": str(lead["_id"]), "name": lead.get("name"), "email": lead.get("email")}}
+
+
+@api.get("/assistant/my-assistants")
+async def my_assistants(user: dict = Depends(require_role("coach"))):
+    out = []
+    async for a in db.assistants.find({"lead_id": str(user["_id"])}):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(a["assistant_id"])})
+            if u:
+                out.append({"id": str(u["_id"]), "name": u["name"], "email": u["email"]})
+        except Exception:
+            continue
+    return out
+
+
+@api.get("/assistant/leading")
+async def leading_for_me(user: dict = Depends(require_role("coach"))):
+    """Coaches this user is assisting."""
+    out = []
+    async for a in db.assistants.find({"assistant_id": str(user["_id"])}):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(a["lead_id"])})
+            if u:
+                out.append({"id": str(u["_id"]), "name": u["name"], "email": u["email"]})
+        except Exception:
+            continue
+    return out
+
+
+# =====================
+# Academies
+# =====================
+
+class AcademyCreateIn(BaseModel):
+    name: str
+    sport: str
+    location: str
+    description: Optional[str] = None
+    is_public: bool = True
+
+
+@api.post("/academies")
+async def create_academy(body: AcademyCreateIn, user: dict = Depends(require_role("academy_owner"))):
+    code = gen_code(6)
+    doc = {
+        "name": body.name.strip(),
+        "sport": body.sport.strip(),
+        "location": body.location.strip(),
+        "description": (body.description or "").strip(),
+        "is_public": body.is_public,
+        "owner_id": str(user["_id"]),
+        "join_code": code,
+        "created_at": datetime.now(timezone.utc),
+    }
+    res = await db.academies.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _acad_out(doc)
+
+
+def _acad_out(a: dict) -> dict:
+    return {
+        "id": str(a["_id"]),
+        "name": a["name"],
+        "sport": a["sport"],
+        "location": a["location"],
+        "description": a.get("description", ""),
+        "is_public": a.get("is_public", True),
+        "owner_id": a["owner_id"],
+        "join_code": a["join_code"],
+    }
+
+
+@api.get("/academies/mine")
+async def my_academies(user: dict = Depends(get_current_user)):
+    if user.get("role") == "academy_owner":
+        out = []
+        async for a in db.academies.find({"owner_id": str(user["_id"])}):
+            out.append(_acad_out(a))
+        return out
+    if user.get("role") == "coach":
+        # academies this coach has joined (approved)
+        out = []
+        async for m in db.academy_members.find({"coach_id": str(user["_id"]), "status": "approved"}):
+            try:
+                a = await db.academies.find_one({"_id": ObjectId(m["academy_id"])})
+                if a:
+                    out.append(_acad_out(a))
+            except Exception:
+                pass
+        return out
+    return []
+
+
+@api.get("/academies/search")
+async def search_academies(q: str = ""):
+    query = {"is_public": True}
+    if q:
+        query["$or"] = [{"name": {"$regex": q, "$options": "i"}}, {"location": {"$regex": q, "$options": "i"}}]
+    out = []
+    async for a in db.academies.find(query).limit(50):
+        out.append(_acad_out(a))
+    return out
+
+
+class AcademyJoinIn(BaseModel):
+    code: str
+
+
+@api.post("/academies/join-request")
+async def academy_join_request(body: AcademyJoinIn, user: dict = Depends(require_role("coach"))):
+    a = await db.academies.find_one({"join_code": body.code.strip().upper()})
+    if not a:
+        raise HTTPException(status_code=404, detail="No academy found with that code")
+    await db.academy_members.update_one(
+        {"academy_id": str(a["_id"]), "coach_id": str(user["_id"])},
+        {"$set": {
+            "academy_id": str(a["_id"]),
+            "coach_id": str(user["_id"]),
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.get("/academies/{academy_id}/members")
+async def academy_members(academy_id: str, user: dict = Depends(require_role("academy_owner"))):
+    a = await db.academies.find_one({"_id": ObjectId(academy_id)})
+    if not a or a["owner_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Academy not found")
+    out = []
+    async for m in db.academy_members.find({"academy_id": academy_id}):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(m["coach_id"])})
+            if u:
+                out.append({"coach_id": str(u["_id"]), "name": u["name"], "email": u["email"], "status": m["status"]})
+        except Exception:
+            continue
+    return out
+
+
+class AcademyDecideIn(BaseModel):
+    coach_id: str
+    approve: bool
+
+
+@api.post("/academies/{academy_id}/decide")
+async def academy_decide(academy_id: str, body: AcademyDecideIn, user: dict = Depends(require_role("academy_owner"))):
+    a = await db.academies.find_one({"_id": ObjectId(academy_id)})
+    if not a or a["owner_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Academy not found")
+    if body.approve:
+        await db.academy_members.update_one(
+            {"academy_id": academy_id, "coach_id": body.coach_id},
+            {"$set": {"status": "approved"}},
+        )
+    else:
+        await db.academy_members.delete_one({"academy_id": academy_id, "coach_id": body.coach_id})
+    return {"ok": True}
+
+
+# =====================
+# Practice Matches
+# =====================
+
+class PracticeMatchIn(BaseModel):
+    team_id: str
+    opponent: str
+    scheduled_at: datetime
+    home_score: Optional[int] = None
+    away_score: Optional[int] = None
+    note: Optional[str] = None
+
+
+@api.post("/practice-matches")
+async def create_practice_match(body: PracticeMatchIn, user: dict = Depends(require_role("coach"))):
+    t = await db.teams.find_one({"_id": ObjectId(body.team_id)})
+    if not t or t["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Team not found")
+    doc = {
+        "team_id": body.team_id,
+        "coach_id": str(user["_id"]),
+        "opponent": body.opponent.strip(),
+        "scheduled_at": body.scheduled_at,
+        "home_score": body.home_score,
+        "away_score": body.away_score,
+        "note": (body.note or "").strip(),
+        "created_at": datetime.now(timezone.utc),
+    }
+    res = await db.practice_matches.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _pm_out(doc)
+
+
+def _pm_out(m: dict) -> dict:
+    return {
+        "id": str(m["_id"]),
+        "team_id": m["team_id"],
+        "opponent": m["opponent"],
+        "scheduled_at": m["scheduled_at"].isoformat() if isinstance(m.get("scheduled_at"), datetime) else m.get("scheduled_at"),
+        "home_score": m.get("home_score"),
+        "away_score": m.get("away_score"),
+        "note": m.get("note", ""),
+    }
+
+
+@api.get("/practice-matches")
+async def list_practice_matches(team_id: str, user: dict = Depends(require_role("coach"))):
+    t = await db.teams.find_one({"_id": ObjectId(team_id)})
+    if not t or t["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Team not found")
+    out = []
+    async for m in db.practice_matches.find({"team_id": team_id}).sort("scheduled_at", -1):
+        out.append(_pm_out(m))
+    return out
+
+
+class PracticeMatchScoreIn(BaseModel):
+    home_score: int
+    away_score: int
+
+
+@api.patch("/practice-matches/{match_id}")
+async def update_practice_match(match_id: str, body: PracticeMatchScoreIn, user: dict = Depends(require_role("coach"))):
+    m = await db.practice_matches.find_one({"_id": ObjectId(match_id)})
+    if not m or m["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Match not found")
+    await db.practice_matches.update_one({"_id": ObjectId(match_id)}, {"$set": {"home_score": body.home_score, "away_score": body.away_score}})
+    m["home_score"] = body.home_score
+    m["away_score"] = body.away_score
+    return _pm_out(m)
+
+
+# =====================
+# Tournaments + 8 scoring templates
+# =====================
+
+SCORING_TEMPLATES = {
+    "single_score": {"label": "Single score (higher wins)", "fields": ["score"], "sports": ["Basketball", "Football", "Rugby", "Volleyball", "Handball", "Hockey"]},
+    "sets": {"label": "Sets (best of N)", "fields": ["sets_won", "sets_lost"], "sports": ["Tennis", "Badminton", "Table Tennis"]},
+    "time_lower": {"label": "Timed (lower wins)", "fields": ["time_seconds"], "sports": ["Athletics (Track)", "Swimming", "Cycling"]},
+    "distance_higher": {"label": "Distance / height (higher wins)", "fields": ["distance_m"], "sports": ["Athletics (Field)", "Long Jump", "Shot Put", "Javelin"]},
+    "laps": {"label": "Laps completed", "fields": ["laps"], "sports": ["Motorsport", "Cycling (track)"]},
+    "points": {"label": "Points aggregate", "fields": ["points"], "sports": ["Gymnastics", "Diving", "Figure Skating"]},
+    "wickets_runs": {"label": "Runs / wickets (cricket)", "fields": ["runs", "wickets", "overs"], "sports": ["Cricket"]},
+    "goals_pens": {"label": "Goals + penalty shootout", "fields": ["goals_regular", "goals_penalties"], "sports": ["Football", "Hockey"]},
+}
+
+
+@api.get("/tournaments/scoring-templates")
+async def get_scoring_templates():
+    return SCORING_TEMPLATES
+
+
+class TournamentCreateIn(BaseModel):
+    name: str
+    sport: str
+    scoring_template: str
+    start_date: datetime
+    location: Optional[str] = None
+
+
+class TournamentJoinIn(BaseModel):
+    code: str
+    team_id: str
+
+
+class TournamentResultIn(BaseModel):
+    athlete_id: str
+    team_id: Optional[str] = None
+    score: dict  # keys per template
+    placement: Optional[int] = None  # 1..N
+
+
+def _tour_out(t: dict) -> dict:
+    return {
+        "id": str(t["_id"]),
+        "name": t["name"],
+        "sport": t["sport"],
+        "scoring_template": t["scoring_template"],
+        "start_date": t["start_date"].isoformat() if isinstance(t.get("start_date"), datetime) else t.get("start_date"),
+        "location": t.get("location"),
+        "host_id": t["host_id"],
+        "join_code": t["join_code"],
+    }
+
+
+@api.post("/tournaments")
+async def create_tournament(body: TournamentCreateIn, user: dict = Depends(require_role("coach"))):
+    if body.scoring_template not in SCORING_TEMPLATES:
+        raise HTTPException(status_code=400, detail="Unknown scoring template")
+    code = gen_code(6)
+    doc = {
+        "name": body.name.strip(),
+        "sport": body.sport.strip(),
+        "scoring_template": body.scoring_template,
+        "start_date": body.start_date,
+        "location": (body.location or "").strip(),
+        "host_id": str(user["_id"]),
+        "join_code": code,
+        "created_at": datetime.now(timezone.utc),
+    }
+    res = await db.tournaments.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _tour_out(doc)
+
+
+@api.get("/tournaments")
+async def list_tournaments(user: dict = Depends(get_current_user)):
+    out = []
+    # tournaments I host
+    if user.get("role") == "coach":
+        async for t in db.tournaments.find({"host_id": str(user["_id"])}).sort("start_date", -1):
+            out.append(_tour_out(t))
+    # tournaments my teams have joined
+    async for tp in db.tournament_participants.find({"user_id": str(user["_id"])}):
+        try:
+            t = await db.tournaments.find_one({"_id": ObjectId(tp["tournament_id"])})
+            if t and not any(o["id"] == str(t["_id"]) for o in out):
+                out.append(_tour_out(t))
+        except Exception:
+            pass
+    return out
+
+
+@api.post("/tournaments/join")
+async def join_tournament(body: TournamentJoinIn, user: dict = Depends(require_role("coach"))):
+    t = await db.tournaments.find_one({"join_code": body.code.strip().upper()})
+    if not t:
+        raise HTTPException(status_code=404, detail="No tournament found with that code")
+    await db.tournament_participants.update_one(
+        {"tournament_id": str(t["_id"]), "team_id": body.team_id},
+        {"$set": {
+            "tournament_id": str(t["_id"]),
+            "team_id": body.team_id,
+            "user_id": str(user["_id"]),
+            "joined_at": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "tournament": _tour_out(t)}
+
+
+@api.post("/tournaments/{tournament_id}/results")
+async def add_result(tournament_id: str, body: TournamentResultIn, user: dict = Depends(require_role("coach"))):
+    t = await db.tournaments.find_one({"_id": ObjectId(tournament_id)})
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    if t["host_id"] != str(user["_id"]):
+        raise HTTPException(status_code=403, detail="Only the host can enter results")
+    doc = {
+        "tournament_id": tournament_id,
+        "athlete_id": body.athlete_id,
+        "team_id": body.team_id,
+        "score": body.score,
+        "placement": body.placement,
+        "recorded_by": str(user["_id"]),
+        "recorded_at": datetime.now(timezone.utc),
+    }
+    await db.tournament_results.update_one(
+        {"tournament_id": tournament_id, "athlete_id": body.athlete_id},
+        {"$set": doc},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.get("/tournaments/{tournament_id}/results")
+async def tour_results(tournament_id: str, user: dict = Depends(get_current_user)):
+    out = []
+    async for r in db.tournament_results.find({"tournament_id": tournament_id}).sort("placement", 1):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(r["athlete_id"])})
+            name = u.get("name") if u else "Unknown"
+            is_minor = u.get("is_minor", False) if u else False
+            display = name
+            if is_minor and " " in name:
+                first, last = name.split(" ", 1)
+                display = f"{first} {last[0]}."
+        except Exception:
+            display = "Unknown"
+        out.append({
+            "athlete_id": r["athlete_id"],
+            "name": display,
+            "team_id": r.get("team_id"),
+            "score": r["score"],
+            "placement": r.get("placement"),
+        })
+    return out
+
+
+# =====================
+# Deterministic Leaderboard
+# =====================
+
+@api.get("/leaderboard")
+async def leaderboard(
+    scope: str = "national",
+    sport: Optional[str] = None,
+    age_band: Optional[str] = None,  # "u12", "u16", "u18", "adult"
+    team_id: Optional[str] = None,
+    city: Optional[str] = None,
+    state: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    """Aggregate tournament placements into leaderboard points.
+    Points = 10 for 1st, 7 for 2nd, 5 for 3rd, 3 for 4th, 1 for 5-10th."""
+    # Find matching tournaments by sport
+    tour_filter = {}
+    if sport:
+        tour_filter["sport"] = sport
+    matching_tour_ids = set()
+    async for t in db.tournaments.find(tour_filter):
+        matching_tour_ids.add(str(t["_id"]))
+
+    # Collect results
+    scoreboard = {}  # athlete_id -> {"points": int, "name": str, "team_id": str}
+    async for r in db.tournament_results.find({"tournament_id": {"$in": list(matching_tour_ids)}}):
+        # apply scope filters
+        if scope == "team" and team_id and r.get("team_id") != team_id:
+            continue
+        try:
+            u = await db.users.find_one({"_id": ObjectId(r["athlete_id"])})
+        except Exception:
+            continue
+        if not u:
+            continue
+        # age band
+        if age_band and u.get("dob"):
+            try:
+                age = calc_age(u["dob"])
+                bands = {"u12": (0, 12), "u16": (0, 16), "u18": (0, 18), "adult": (18, 200)}
+                lo, hi = bands.get(age_band, (0, 200))
+                if not (lo <= age <= hi):
+                    continue
+            except Exception:
+                pass
+        # location scope (rough — matches city/state stored on the user, if present)
+        if scope == "city" and city and (u.get("city") or "").lower() != city.lower():
+            continue
+        if scope == "state" and state and (u.get("state") or "").lower() != state.lower():
+            continue
+
+        placement = r.get("placement") or 999
+        pts = {1: 10, 2: 7, 3: 5, 4: 3}.get(placement, 1 if placement <= 10 else 0)
+        aid = str(u["_id"])
+        entry = scoreboard.setdefault(aid, {"points": 0, "name": u.get("name", "Unknown"), "team_id": r.get("team_id"), "is_minor": u.get("is_minor", False)})
+        entry["points"] += pts
+
+    # sort
+    ranked = sorted(scoreboard.items(), key=lambda kv: kv[1]["points"], reverse=True)
+    is_coach = user.get("role") == "coach"
+    out = []
+    for i, (aid, v) in enumerate(ranked):
+        display = v["name"]
+        if v.get("is_minor") and not is_coach and " " in display:
+            first, last = display.split(" ", 1)
+            display = f"{first} {last[0]}."
+        out.append({"rank": i + 1, "athlete_id": aid, "name": display, "points": v["points"], "team_id": v.get("team_id")})
+    return {"scope": scope, "sport": sport, "age_band": age_band, "count": len(out), "entries": out[:100]}
+
+
+# =====================
+# Insights & Reports (CSV, PDF)
+# =====================
+
+import io  # noqa: E402
+import csv  # noqa: E402
+from fastapi.responses import StreamingResponse, Response  # noqa: E402
+
+
+@api.get("/insights/team/{team_id}")
+async def team_insights(team_id: str, user: dict = Depends(require_role("coach"))):
+    t = await db.teams.find_one({"_id": ObjectId(team_id)})
+    if not t or t["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Team not found")
+    total_sessions = await db.sessions.count_documents({"team_id": team_id})
+    total_marks = await db.attendance.count_documents({"team_id": team_id})
+    present = await db.attendance.count_documents({"team_id": team_id, "status": {"$in": ["present", "late"]}})
+    absent = await db.attendance.count_documents({"team_id": team_id, "status": "absent"})
+    excused = await db.attendance.count_documents({"team_id": team_id, "status": "excused"})
+    tasks = await db.tasks.count_documents({"team_id": team_id})
+    tasks_done = 0
+    async for tk in db.tasks.find({"team_id": team_id}):
+        for a in tk.get("assignees", []):
+            if a.get("completed"):
+                tasks_done += 1
+    return {
+        "team_id": team_id,
+        "team_name": t["name"],
+        "total_sessions": total_sessions,
+        "attendance_marks": total_marks,
+        "present": present,
+        "absent": absent,
+        "excused": excused,
+        "attendance_pct": round((present / total_marks) * 100) if total_marks else 0,
+        "tasks_created": tasks,
+        "tasks_done": tasks_done,
+    }
+
+
+@api.get("/insights/team/{team_id}/export.csv")
+async def team_insights_csv(team_id: str, user: dict = Depends(require_role("coach"))):
+    t = await db.teams.find_one({"_id": ObjectId(team_id)})
+    if not t or t["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Team not found")
+    # per-athlete attendance
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["athlete_name", "email", "present", "late", "absent", "excused", "attendance_pct"])
+    async for m in db.team_members.find({"team_id": team_id}):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(m["athlete_id"])})
+            if not u:
+                continue
+            aid = m["athlete_id"]
+            present = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "present"})
+            late = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "late"})
+            absent = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "absent"})
+            excused = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "excused"})
+            total = present + late + absent + excused
+            pct = round(((present + late) / total) * 100) if total else 0
+            w.writerow([u.get("name"), u.get("email"), present, late, absent, excused, pct])
+        except Exception:
+            continue
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="caamp_{t["name"].replace(" ","_")}_report.csv"'},
+    )
+
+
+@api.get("/insights/team/{team_id}/export.pdf")
+async def team_insights_pdf(team_id: str, user: dict = Depends(require_role("coach"))):
+    t = await db.teams.find_one({"_id": ObjectId(team_id)})
+    if not t or t["coach_id"] != str(user["_id"]):
+        raise HTTPException(status_code=404, detail="Team not found")
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.units import cm
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    W, H = A4
+    c.setFillColorRGB(0.18, 0.49, 0.42)
+    c.rect(0, H - 3 * cm, W, 3 * cm, stroke=0, fill=1)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 22)
+    c.drawString(2 * cm, H - 2 * cm, f"CAAMP · {t['name']}")
+    c.setFont("Helvetica", 10)
+    c.drawString(2 * cm, H - 2.7 * cm, f"Weekly Report · {t['sport']} · generated {datetime.now(timezone.utc).strftime('%Y-%m-%d')}")
+
+    # Summary
+    ins = await team_insights(team_id, user)  # reuse
+    y = H - 4.5 * cm
+    c.setFillColorRGB(0.1, 0.15, 0.19)
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(2 * cm, y, "Attendance summary"); y -= 0.7 * cm
+    c.setFont("Helvetica", 11)
+    for line in [
+        f"Sessions scheduled: {ins['total_sessions']}",
+        f"Attendance marks recorded: {ins['attendance_marks']}",
+        f"Present + late: {ins['present']}  ·  Absent: {ins['absent']}  ·  Excused: {ins['excused']}",
+        f"Overall attendance rate: {ins['attendance_pct']}%",
+        f"Tasks created: {ins['tasks_created']}  ·  Tasks completed: {ins['tasks_done']}",
+    ]:
+        c.drawString(2 * cm, y, line); y -= 0.55 * cm
+
+    # Per-athlete table
+    y -= 0.5 * cm
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(2 * cm, y, "Per-athlete attendance"); y -= 0.7 * cm
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(2 * cm, y, "Athlete")
+    c.drawString(8 * cm, y, "P/L")
+    c.drawString(10 * cm, y, "A")
+    c.drawString(12 * cm, y, "E")
+    c.drawString(14 * cm, y, "%")
+    y -= 0.4 * cm
+    c.setFont("Helvetica", 10)
+    async for m in db.team_members.find({"team_id": team_id}):
+        if y < 2 * cm:
+            c.showPage()
+            y = H - 2 * cm
+            c.setFont("Helvetica", 10)
+        try:
+            u = await db.users.find_one({"_id": ObjectId(m["athlete_id"])})
+            if not u:
+                continue
+            aid = m["athlete_id"]
+            present = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": {"$in": ["present", "late"]}})
+            absent = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "absent"})
+            excused = await db.attendance.count_documents({"team_id": team_id, "athlete_id": aid, "status": "excused"})
+            total = present + absent + excused
+            pct = round((present / total) * 100) if total else 0
+            c.drawString(2 * cm, y, u.get("name", "")[:32])
+            c.drawString(8 * cm, y, str(present))
+            c.drawString(10 * cm, y, str(absent))
+            c.drawString(12 * cm, y, str(excused))
+            c.drawString(14 * cm, y, f"{pct}%")
+            y -= 0.5 * cm
+        except Exception:
+            continue
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="caamp_{t["name"].replace(" ","_")}_report.pdf"'},
+    )
+
+
+# =====================
 # Register router
 # =====================
 
