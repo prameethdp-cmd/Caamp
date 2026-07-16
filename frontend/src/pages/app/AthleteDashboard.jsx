@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import AppHeader from "@/components/AppHeader";
+import InstallPrompt from "@/components/InstallPrompt";
+import InfoTip from "@/components/InfoTip";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
+import { Flame, ListChecks, Users, Trophy } from "lucide-react";
+
+export default function AthleteDashboard() {
+  const { user } = useAuth();
+  const [summary, setSummary] = useState(null);
+  const [teams, setTeams] = useState([]);
+  const [joinCode, setJoinCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadAll = async () => {
+    try {
+      const [s, t] = await Promise.all([api.get("/athlete/summary"), api.get("/teams")]);
+      setSummary(s.data);
+      setTeams(t.data);
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const join = async () => {
+    if (!joinCode.trim()) return;
+    setBusy(true);
+    try {
+      const { data } = await api.post("/teams/join", { code: joinCode.trim().toUpperCase() });
+      if (data.already_member) toast.info(`You're already on ${data.team.name}`);
+      else toast.success(`Joined ${data.team.name}`);
+      setJoinCode("");
+      await loadAll();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Invalid code");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-white pb-safe">
+      <AppHeader subtitle={`Athlete · ${user?.name?.split(" ")[0] || ""}`} />
+      <InstallPrompt />
+      <div className="container-app py-6">
+        <h1 className="font-display text-4xl leading-none sm:text-6xl">HEY, {(user?.name || "").toUpperCase().split(" ")[0]}.</h1>
+        <p className="mt-2 font-body text-base text-black/70">Everything on this screen is free — forever.</p>
+
+        {/* Stats */}
+        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+          <StatCard label="Attendance" value={`${summary?.attendance_pct ?? 0}%`} icon={ListChecks} testid="athlete-stat-attendance" />
+          <StatCard label="Current streak" value={summary?.current_streak ?? 0} icon={Flame} testid="athlete-stat-streak" />
+          <StatCard label="Best streak" value={summary?.best_streak ?? 0} icon={Trophy} testid="athlete-stat-best" />
+          <StatCard label="Teams" value={summary?.team_count ?? 0} icon={Users} testid="athlete-stat-teams" />
+        </div>
+
+        {/* Join team */}
+        <div className="mt-8 grid gap-6 md:grid-cols-2">
+          <div className="border-2 border-black p-6 shadow-brutal">
+            <p className="font-mono text-xs uppercase tracking-widest text-black/60">Join a team</p>
+            <div className="mt-2 flex items-center gap-2">
+              <h2 className="font-display text-3xl">GOT A CODE?</h2>
+              <InfoTip label="Your coach shares a 6-character code with you. Enter it here to join." testid="athlete-join-info" />
+            </div>
+            <div className="mt-4 flex gap-2">
+              <input
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="ABC123"
+                maxLength={6}
+                data-testid="athlete-join-code-input"
+                className="flex-1 border-2 border-black bg-white px-3 py-3 font-mono text-lg font-black uppercase tracking-widest"
+              />
+              <button
+                type="button"
+                onClick={join}
+                disabled={busy || joinCode.length < 4}
+                data-testid="athlete-join-submit"
+                className="border-2 border-black bg-black px-5 py-3 font-head text-sm font-bold uppercase text-white shadow-brutal disabled:opacity-50"
+              >
+                {busy ? "Joining…" : "Join"}
+              </button>
+            </div>
+          </div>
+
+          <div className="border-2 border-black p-6 shadow-brutal">
+            <p className="font-mono text-xs uppercase tracking-widest text-black/60">Your teams</p>
+            <h2 className="mt-2 font-display text-3xl">SQUAD.</h2>
+            <div className="mt-4 space-y-2">
+              {teams.length === 0 && (
+                <p className="font-body text-sm text-black/60">
+                  You&apos;re not on any team yet — join with a code on the left.
+                </p>
+              )}
+              {teams.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between border-2 border-black bg-white px-3 py-2"
+                  data-testid={`athlete-team-${t.id}`}
+                >
+                  <div>
+                    <p className="font-head text-base font-bold">{t.name}</p>
+                    <p className="font-mono text-xs uppercase text-black/60">{t.sport}</p>
+                  </div>
+                  <span className="border-2 border-black bg-[#CCFF00] px-2 py-1 font-mono text-[10px] uppercase">
+                    {t.athlete_count} on team
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Tasks preview */}
+        <div className="mt-8 border-2 border-black p-6 shadow-brutal">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-black/60">Tasks</p>
+              <h2 className="mt-1 font-display text-3xl">
+                {summary?.tasks_open ?? 0} OPEN · {summary?.tasks_done ?? 0} DONE
+              </h2>
+            </div>
+            <span className="border-2 border-black bg-[#CCFF00] px-3 py-1 font-mono text-xs uppercase">
+              Coming next
+            </span>
+          </div>
+          <p className="mt-3 font-body text-sm text-black/70">
+            Your coach can assign small tasks — you&apos;ll see them listed here with any feedback they leave.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon: Icon, testid }) {
+  return (
+    <div
+      className="flex flex-col items-start justify-between border-2 border-black bg-white p-4 shadow-brutal-sm"
+      data-testid={testid}
+    >
+      <div className="grid h-10 w-10 place-items-center border-2 border-black bg-[#CCFF00]">
+        <Icon size={18} strokeWidth={2.5} />
+      </div>
+      <p className="mt-4 font-display text-4xl leading-none">{value}</p>
+      <p className="mt-1 font-mono text-xs uppercase tracking-widest text-black/60">{label}</p>
+    </div>
+  );
+}

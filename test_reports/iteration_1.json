@@ -1,0 +1,44 @@
+{
+  "summary": "First iteration end-to-end testing of CAAMP v1 (marketing + PWA + coach/athlete flows). Backend: 22/22 pytest tests pass after one fix. Frontend: full coach registration -> team -> attendance -> fees -> tasks flow + athlete join-by-code flow verified end-to-end. Pricing US/IN/DE/GB verified. Session persistence works. PWA manifest & sw.js served correctly and registered in index.html. One backend bug (fee POST returning 500 due to ObjectId serialization) was fixed by the tester (excluded raw doc spread). One minor UI ambiguity around 'Regenerate joining code' button on TeamsTile did not appear to change the code in the UI test (backend endpoint itself works fine — flagged for main agent verification).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fees", "issue": "FIXED by tester: was returning 500 with ValueError ObjectId not iterable due to `**doc` spread including raw MongoDB doc. Replaced with explicit dict."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TeamsTile Regenerate button", "issue": "Clicking Regenerate button in UI did not change the joining_code (verified by refetching /api/teams). Backend endpoint /api/teams/{id}/regenerate-code passes pytest, so likely a UI wiring / handler issue. Please verify the onClick handler and refetch logic.", "selector": "button[data-testid*='regen']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "FeesTile athlete dropdown", "issues": ["React hydration warning: '<span> cannot be a child of <option>'. An empty-state <span> is being rendered inside a <select><option> which is invalid HTML. Move empty-state to a placeholder text inside <option> or render outside the select."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Verify TeamsTile Regenerate button actually updates state after successful /regenerate-code call (backend works)",
+    "Fix invalid HTML in FeesTile <select> when no athletes (span inside option) to remove React hydration warning",
+    "Confirm the tester's fix to POST /api/fees response serialization (server.py ~L724-L738) is acceptable"
+  ],
+  "critical_code_review_comments": [
+    "Backend POST /api/fees originally spread the raw mongo `doc` including the datetime and could leak _id if added later — fixed with explicit dict.",
+    "Teams Regenerate flow should either refetch teams list or use response body to update local state. Currently seems to keep stale code.",
+    "AttendanceTile: 'Save all' is enabled with no active session; clicking correctly surfaces a toast, but consider disabling the button until a session is selected to prevent accidental clicks.",
+    "server.py: Uses deprecated FastAPI @app.on_event('startup'/'shutdown'); should migrate to lifespan handlers (non-blocking)."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (fixed create_fee response serialization)",
+    "/app/backend/tests/backend_test.py (new pytest suite, 22 tests)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "~95%"},
+  "test_credentials": "Coach admin@caamp.app / Admin123! ; Athlete athlete@caamp.app / Athlete123! ; Parent parent@caamp.app / Parent123! ; Academy academy@caamp.app / Academy123!",
+  "seed_data_creation": "Test coaches were registered dynamically via /api/auth/register with TEST_/e2e_ prefixed emails. A few test teams/sessions/fees/tasks were created against Demo Athlete for verification. No cleanup performed (dev DB).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "backend_test.py at /app/backend/tests/backend_test.py can be re-run: `pytest /app/backend/tests/backend_test.py -v`. All 22 tests pass currently. Frontend testids used successfully: register-*, login-*, coach-tile-*, teams-create-*, athlete-join-code-input, athlete-join-submit, attendance-new-session/schedule/save-all/mark-<id>-present, fees-new/athlete/amount/currency/period/submit, fee-toggle-<id>, tasks-new/title/assignee-<id>/create-submit, task-toggle-<taskId>-<athleteId>, task-feedback-<taskId>-<athleteId>, tasks-feedback-input/save, app-logout-btn. SOON tiles show a toast (do not navigate). Note: dropdown selects (teams-create-sport, fees-athlete, fees-currency) require select_option(), not fill().",
+  "rca of the issue": "POST /api/fees 500 root cause: `return {'id': ..., **doc, ...}` unpacked the mongo document including `_id` (ObjectId) which is not JSON serializable by FastAPI's jsonable_encoder. Fix: return an explicit dict with only serializable fields."
+}
