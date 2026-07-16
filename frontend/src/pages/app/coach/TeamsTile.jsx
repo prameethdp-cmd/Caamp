@@ -43,11 +43,11 @@ export default function TeamsTile() {
   };
 
   const regen = async (id) => {
-    if (!window.confirm("Generate a new joining code? The old code will stop working.")) return;
     try {
       const { data } = await api.post(`/teams/${id}/regenerate-code`);
       toast.success(`New code: ${data.joining_code}`);
-      await load();
+      // optimistic: patch local state so UI updates immediately
+      setTeams((ts) => ts.map((t) => (t.id === id ? { ...t, joining_code: data.joining_code } : t)));
     } catch {
       toast.error("Could not regenerate code");
     }
