@@ -1,0 +1,125 @@
+{
+  "theme_strategy": {
+    "primary_mode": "light",
+    "rationale": "The PWA is used field-side in broad daylight. Light theme with ultra-high contrast (Neo-brutalist inspired) provides the highest visibility to combat screen glare. Marketing site uses a striking dark theme for high impact."
+  },
+  "typography": {
+    "marketing_display": "Anton",
+    "app_headings": "Bricolage Grotesque",
+    "body_text": "Manrope",
+    "rules": [
+      "Avoid Inter, Roboto, and Space Grotesk globally.",
+      "Marketing headings (Anton) must use uppercase and tracking-tight.",
+      "App UI headings (Bricolage Grotesque) must use minimum font-bold (weight 700) for outdoor readability.",
+      "Base body text (Manrope) should be text-base or text-lg; avoid text-xs entirely."
+    ]
+  },
+  "colors": {
+    "app_palette_sunlight": {
+      "background": "#FFFFFF",
+      "surface": "#F4F4F5",
+      "text_primary": "#050505",
+      "text_secondary": "#3F3F46",
+      "primary": "#E60000",
+      "accent": "#2563EB",
+      "border": "#050505"
+    },
+    "marketing_palette_editorial": {
+      "background": "#050505",
+      "surface": "#18181B",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#A1A1AA",
+      "brand_pop": "#CCFF00"
+    }
+  },
+  "visual_enhancers": {
+    "app": "Neo-brutalist sharp borders (2px solid black) and hard drop shadows (4px 4px 0px #050505). This maximizes edge contrast in direct sunlight.",
+    "marketing": "Heavy grain/noise textures over the dark background. Large typographic marquees for dynamic energy."
+  },
+  "components": {
+    "coach_dashboard_tiles": {
+      "style": "bg-white border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-xl p-4 flex flex-col justify-between active:translate-x-1 active:translate-y-1 active:shadow-none transition-all",
+      "iconography": "Lucide-react icons, size 40 or 48, stroke-width 2.5",
+      "hit_target": "Minimum 48px height/width for all touch interactions"
+    },
+    "role_selector_chips": {
+      "style": "rounded-full border-2 border-black px-6 py-3 font-bold text-lg bg-white text-black hover:bg-black hover:text-white transition-colors"
+    },
+    "tooltips": {
+      "style": "bg-zinc-900/95 backdrop-blur-sm text-white px-3 py-2 rounded-md text-sm font-bold border border-zinc-700 shadow-xl",
+      "usage": "Use next to interactive elements with small info icons (lucide-react Info)"
+    },
+    "notification_badge": {
+      "style": "absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#E60000] text-[10px] font-black text-white border-2 border-white"
+    },
+    "joining_code_display": {
+      "style": "font-mono text-3xl font-black tracking-[0.2em] bg-zinc-100 p-4 rounded-lg border-2 border-dashed border-zinc-400 text-center"
+    }
+  },
+  "grids_and_layouts": {
+    "app_dashboard": {
+      "mobile": "grid-cols-2 gap-4 p-4",
+      "tablet_desktop": "md:grid-cols-3 lg:grid-cols-4 gap-6 p-6",
+      "notes": "12 tiles total: Teams, Attendance, Roster, Tasks, Fees, Assistant Coach, My Academies, Practice Matches, Tournaments, Leaderboard, Insights & Reports, Settings."
+    },
+    "marketing_site": {
+      "hero": "Asymmetrical split or Tetris grid. Massive headline overlapping the hero image.",
+      "features": "Bento box grid using the brand_pop color for key metric highlights."
+    }
+  },
+  "motion": {
+    "app": "Instant, snappy transitions (duration-150). No slow fades. Focus on tactile feedback (active:translate-y-1) for button presses.",
+    "marketing": "Parallax scrolling (using framer-motion), staggered text reveals on load."
+  },
+  "accessibility": {
+    "contrast": "APCA contrast optimized for outdoor use. Black text on white backgrounds. Red/Blue text against white MUST be AA compliant.",
+    "touch": "All tappable elements min 48x48px.",
+    "testing": "All interactive elements MUST include data-testid (e.g., data-testid='coach-tile-attendance')"
+  },
+  "media": {
+    "image_urls": [
+      {
+        "category": "marketing_hero",
+        "description": "Aerial view of a striking green sports field",
+        "url": "https://images.unsplash.com/photo-1546717003-caee5f93a9db?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwyfHxjb2FjaCUyMHNwb3J0cyUyMGZpZWxkfGVufDB8fHx8MTc4MzAwODMyOHww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "marketing_features_athlete",
+        "description": "Athlete on starting blocks, explosive energy",
+        "url": "https://images.unsplash.com/photo-1526676317768-d9b14f15615a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxhdGhsZXRlJTIwdHJhaW5pbmclMjBzcHJpbnRpbmd8ZW58MHx8fHwxNzgyNzEwNDU1fDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "marketing_features_youth",
+        "description": "Youth soccer match, representing parents and academy features",
+        "url": "https://images.pexels.com/photos/34970425/pexels-photo-34970425.jpeg"
+      },
+      {
+        "category": "marketing_footer_banner",
+        "description": "Daylight stadium, bright green grass lines",
+        "url": "https://images.pexels.com/photos/14658685/pexels-photo-14658685.jpeg"
+      }
+    ],
+    "3d_libraries": {
+      "recommendation": "Not recommended for the core PWA to preserve battery and maintain maximum visibility. For marketing, basic framer-motion is sufficient for energy."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build the UI using pure Tailwind CSS utility classes.",
+    "For the marketing site, use the dark theme palette. For the app interface, use the sunlight palette (pure white with solid black borders).",
+    "Implement the 12-tile coach dashboard as a true grid, ensuring each tile navigates to its respective screen.",
+    "Stripe integration should be UI-scaffolded with placeholder API endpoints.",
+    "Service worker registration should be scaffolded for PWA and push notifications.",
+    "Implement Auth with placeholder endpoints for Google/Email, and include the role selection state.",
+    "Add 'data-testid' to ALL buttons, links, and form inputs for testing.",
+    "Do NOT use 'transition-all' universally on containers, only on specific interactive nodes."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Do not use generic centered layouts or simplistic gradients.",
+    "Create depth through layered design elements (hard shadows for this app).",
+    "Never use pure transparent backgrounds if content scrolls under them; always apply a backdrop blur and background tint.",
+    "Avoid generic emojis as icons; strictly use lucide-react.",
+    "Ensure all text is completely legible in a simulated outdoor environment (high contrast, bold weight).",
+    "Never use placeholder image domains (like via.placeholder.com). Use the URLs provided in the media section.",
+    "Use sonner for toast notifications."
+  ]
+}
