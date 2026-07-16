@@ -78,9 +78,7 @@ export default function CoachDashboard() {
                     className="appearance-none border border-[#E1D9C6] rounded-xl bg-white pl-4 pr-10 py-3 font-head text-lg font-bold uppercase shadow-soft focus:shadow-soft"
                   >
                     {teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} · {t.sport}
-                      </option>
+                      <option key={t.id} value={t.id}>{`${t.name} · ${t.sport}`}</option>
                     ))}
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" size={16} />

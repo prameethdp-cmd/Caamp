@@ -2169,12 +2169,12 @@ async def upcoming_sessions(user: dict = Depends(require_role("athlete"))):
 # ----- Tournament history (self-added with certificate) -----
 
 class TournamentHistoryIn(BaseModel):
-    tournament_name: str
-    sport: str
+    tournament_name: str = Field(min_length=1, max_length=200)
+    sport: str = Field(min_length=1, max_length=80)
     placement: Optional[int] = None
     date: datetime
-    certificate_data_url: Optional[str] = None
-    note: Optional[str] = None
+    certificate_data_url: Optional[str] = Field(default=None, max_length=3_000_000)  # ~2 MB base64
+    note: Optional[str] = Field(default=None, max_length=1000)
 
 
 @api.post("/athlete/tournament-history")

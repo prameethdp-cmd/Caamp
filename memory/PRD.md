@@ -1,28 +1,27 @@
-# CAAMP — PWA Sports Team OS
+# CAAMP — Wave 3 Delivered
 
-## Wave 2 delivered (this iteration — all 7 items requested)
-- **Real Emergent Google OAuth** — `POST /api/auth/emergent-session` verifies Emergent session-id and issues our JWT; frontend `/auth/callback` route consumes the session_id fragment. Login/Register buttons now redirect to `https://auth.emergentagent.com/?redirect=…/auth/callback` (no window.prompt).
-- **Web Push (VAPID)** — key pair generated, subject `mailto:push@caamp.app`. Endpoints: `GET /api/push/public-key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe`, `POST /api/push/test`, `GET|POST /api/notifications/prefs`. Frontend `SettingsTile` with permission-aware toggle + 4 pref checkboxes + test-send button.
-- **Tournaments + 8 scoring templates** — `single_score`, `sets`, `time_lower`, `distance_higher`, `laps`, `points`, `wickets_runs`, `goals_pens`. `POST /api/tournaments`, `join`, `/results`, host-only result entry, join-code invite. Frontend `TournamentsTile` with create form + join-by-code + list view.
-- **Deterministic Leaderboard** — `GET /api/leaderboard?scope=national|state|city|team&sport=…&age_band=u12|u16|u18|adult`. Points 10/7/5/3 for top-4, 1 for 5–10th. Minor names display as first + last-initial for non-coaches. Frontend `LeaderboardTile` with scope pills + sport/age selectors and podium styling.
-- **Insights & Reports (CSV + PDF)** — `GET /api/insights/team/{id}` summary + `export.csv` + `export.pdf` (reportlab-rendered branded PDF with per-athlete table). Frontend `InsightsTile` with 4 stat cards + CSV/PDF download buttons.
-- **Assistant Coach / My Academies / Practice Matches tiles** — three new fully-functional pages. Coach code = last 6 chars of MongoDB id; academies searchable + join-by-code + owner approval; practice matches with per-match live score editing.
-- **Adult-signed-athlete parent link approval UI** — AthleteDashboard shows a `athlete-parent-requests` block when `GET /api/parent/pending-child-requests` returns any, with approve/decline buttons wired to `POST /api/athlete/approve-parent`.
+## Shipped this iteration
+- **Server-driven push scheduler (APScheduler)** — job scans every 5 min, sends practice reminders (~T-60), tournament alerts (~T-30) to every subscribed device of coaches, team members and tournament participants. Auto-prunes 404/410 subscriptions.
+- **Per-template tournament score entry** — new `ScoreEntryModal` renders template-specific fields (score / sets / time / distance / laps / points / runs+wickets+overs / goals+penalties). Coach opens it from a Record score button on each tournament card; results POST live and refresh the recorded-so-far list. Leaderboard picks them up on next fetch.
+- **Referral program** — `/api/referral/summary` returns each coach's stable 8-char code + link + referred count + credit balance. `POST /api/referral/track` records the invite. CoachDashboard shows `ReferralCard` with Copy link + Web Share (falls back to copy).
+- **Follows / RSVP / verified tournament history** — full athlete-side flow: search athletes, follow/unfollow chips; RSVP Going/Maybe/No for upcoming sessions; add own past tournaments with certificate upload (2 MB, image/PDF), marked "Pending verify" until a coach verifies.
+- **Demo-friendly onboarding** — shared `DemoBanner` component on Login and Register with 4 clickable role cards (coach/athlete/parent/academy) that auto-fill credentials on click. Register page also tells testers how to walk the minor + parental consent flow.
+- **Pre-seeded demo data** — on backend startup: 'Sunset Rovers U16' team with 7 athletes (joining code DEMO01), past session with attendance marks, upcoming session, a task, per-athlete fees, an academy ('Sunset Sports Academy'), a hosted tournament ('Spring Cup 2026'), plus an approved demo parent–athlete link.
+- **Homepage chip** — "Progressive Web App · Global" → "Beta / Demo Version · Live version coming soon" (with terracotta accent dot).
+- **Pricing page** — added a "final subscription build phase" beta notice above the plan cards.
+- **Server-side cert size cap** — Pydantic `max_length=3,000,000` on `certificate_data_url` (~2 MB base64) prevents oversized uploads.
 
-### Verification
-- Backend: 19/19 Wave 2 pytest pass (`/app/backend/tests/test_wave2.py`) + prior 42/42 still green
-- Frontend: all 12 coach tiles navigate to real pages (no more "SOON" pills); every new page renders correct data-testids
-- Real E2E flows tested: tournament create → shows join code, assistant code stable, leaderboard filters, insights CSV/PDF endpoints return proper media types.
+## Deferred (Wave 4)
+- Split `server.py` into per-domain routers (still ~2,350 lines).
+- Coach-side tournament history verification UI (backend `verified` flag exists).
+- Real Paddle checkout when vendor keys are provided.
+- Split AthleteDashboard.jsx into `<UpcomingRSVPCard>`, `<FollowsCard>`, `<TournamentHistoryCard>` for maintainability.
+- Index referral codes on user document (currently O(n) scan on track).
+- Migrate `@app.on_event` → FastAPI `lifespan` context manager.
 
-## Deferred (v1.3 next up)
-- Real Paddle checkout (waiting for vendor ID + client token)
-- Server-driven push broadcasts (practice reminder scheduler, tournament T-30/T-5/T-0)
-- Tournament result-entry UI (backend is ready, need per-template score-entry form)
-- Follows, RSVP, athlete tournament history verification workflow
-- Referral program (coach share sheet + 10% credit ledger)
-
-## Test credentials
+## Test credentials (repeatable, share freely)
 - Coach: admin@caamp.app / Admin123!
 - Athlete: athlete@caamp.app / Athlete123!
 - Parent: parent@caamp.app / Parent123!
 - Academy: academy@caamp.app / Academy123!
+- Extra demo athletes (all Athlete123!): aiden.demo, maya.demo, leo.demo, sofia.demo, noah.demo, emma.demo @caamp.app
