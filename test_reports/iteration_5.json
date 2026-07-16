@@ -1,0 +1,28 @@
+{
+  "summary": "CAAMP Wave 3 athlete-side retest — all previously missing JSX sections now render and function end-to-end. AthleteDashboard on athlete@caamp.app shows [data-testid=athlete-upcoming] with the seeded 'Sunset Rovers U16' session and rsvp-<sid>-going/-maybe/-no buttons; clicking Going triggers a 'RSVP: going' toast and the Going button becomes highlighted (border-[#2E7D6B] bg-[#2E7D6B]). [data-testid=athlete-follows] renders with follow-search-input + follow-search-btn — searching 'ma' returned 2 results including 'Maya Chen'; clicking follow-btn-<id> adds a chip labelled 'Maya Chen' with an unfollow-btn-<id> that successfully unfollows on click. [data-testid=athlete-history] renders with history-add toggling the form (history-name/history-sport/history-placement/history-date/history-cert/history-submit all present); uploading a tiny in-memory PNG and submitting creates entry '#3 · TEST_UI_W3 Cup' with a 'PENDING VERIFY' pill (uppercase via CSS text-transform, DOM text is 'Pending verify'). Coach regression: admin@caamp.app login works, coach-tile-tournaments opens tile (9 tournament-record-<id> shown), referral-card visible — no compile/runtime errors. Only carried-over LOW console warning is the hydration <span>-in-<option> in CoachDashboard team-switcher.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CoachDashboard team-switcher <select>", "issue": "Carry-over from iter 2/3/4 — React hydration warning: <span> cannot be a child of <option>. Team switcher still functions, but pollutes console on every coach-dashboard load.", "selector": "[data-testid=team-switcher] option > span", "priority": "LOW"},
+      {"component": "ScoreEntryModal", "issue": "Iter 4 flagged duplicate-key warning; main agent's ScoreEntryModal.jsx key change to composite team+athlete+idx was NOT re-verified in this run (only smoke-clicked tournaments tile). No console duplicate-key warning observed when tournaments tile opened, so likely fixed.", "selector": "[data-testid=score-athlete] option", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_5.json"],
+  "action_items": [
+    "LOW (carry-over): Remove <span> inside <option> in CoachDashboard team-switcher (hydration warning)."
+  ],
+  "critical_code_review_comments": [
+    "AthleteDashboard.jsx is now 379 lines with the Wave 3 sections inline — approaching split threshold; consider extracting UpcomingRSVPCard, FollowsCard, TournamentHistoryCard into /components/athlete/ for reuse and testability.",
+    "AthleteDashboard onCertPick uses FileReader with no size check on final base64; existing 2 MB guard is on file.size which is fine, but consider also validating MIME on submit before POST.",
+    "server.py TournamentHistoryIn still accepts unbounded certificate_data_url per iter-4 comment — not re-verified this iteration."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not re-tested this iteration (100% last iter)", "frontend": "100% for athlete Wave 3 flows; coach smoke-test passes"},
+  "test_credentials": "admin@caamp.app / Admin123! (coach), athlete@caamp.app / Athlete123!",
+  "seed_data_creation": "Added one athlete tournament-history row 'TEST_UI_W3 Cup' (placement #3, Football, cert attached) to demo athlete. Followed then unfollowed Maya Chen (net zero). RSVP toggled to 'going' on seeded Sunset Rovers U16 session.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wave 3 athlete UI is fully shipped and functional. Only remaining low-priority carry-overs: (1) <span>-in-<option> hydration warning on CoachDashboard team-switcher, (2) server-side size cap on certificate_data_url. Test data added: 'TEST_UI_W3 Cup' history row on demo athlete."
+}

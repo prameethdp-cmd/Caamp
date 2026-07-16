@@ -87,7 +87,7 @@ export default function ScoreEntryModal({ tournament, template, onClose, onSaved
           <label className="block">
             <span className="font-head text-xs font-bold uppercase tracking-widest text-[#4B5866]">Athlete</span>
             <select value={athlete} onChange={(e) => setAthlete(e.target.value)} data-testid="score-athlete" className="input-field mt-1">
-              {roster.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.team_name}</option>)}
+              {roster.map((r, idx) => <option key={`${r.team_id}:${r.id}:${idx}`} value={r.id}>{r.name} · {r.team_name}</option>)}
             </select>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
