@@ -1,23 +1,41 @@
-# CAAMP — Wave 4 partial
+# CAAMP — Wave 5 shipped (Feb 2026)
 
-## Shipped this iteration
-- **FastAPI lifespan migration** — `@app.on_event` (deprecated) fully replaced by `@asynccontextmanager` lifespan. Backend logs are now clean of deprecation warnings; scheduler + Mongo indexes are all initialised in the same lifespan block; shutdown cleanly closes the Motor client.
-- **Indexed referral codes** — `ref_code` field is now persisted on each coach's user document with a Mongo index. `GET /api/referral/summary` backfills the code on first read; `POST /api/referral/track` uses an O(1) indexed `find_one({ref_code, role:'coach'})`. A one-shot backfill path handles legacy coaches created before the index existed.
-- **Coach-side tournament history verification** — new endpoints `GET /api/coach/history/pending` + `PATCH /api/coach/history/{id}` (approve or decline). Cross-coach 403 enforced. Frontend adds a **new tile** `Verify History` on the CoachDashboard and a full `/app/coach/verify-history` page with per-row approve/decline plus a certificate-preview modal (supports base64 image + PDF data URLs).
-- **AthleteDashboard extracted** — the previously 410-line dashboard is now 288 lines. Three focused subcomponents live at `/app/frontend/src/pages/app/athlete/{UpcomingRSVPCard,FollowsCard,TournamentHistoryCard}.jsx`. Zero behavioural change.
+## Shipped this iteration (Wave 5)
+- **Homepage CTA → "Try Demo"** — secondary hero button on `/` now says "Try Demo" and deep-links to `/login` where the DemoBanner surfaces the four demo accounts.
+- **COPPA / GDPR-K notice on `/register`** — mandatory legal notice ("Age verification & parental consent for minors via a proven third-party service (COPPA / GDPR-K) will be integrated when the app is taken live") shown under the create-account button.
+- **Profile view + edit** — new "Personal details" section in Settings (`/app/settings`) with editable name / email / DOB / blood group / city / state. Backed by `PUT /api/user/profile` with server-side validation (blood-group whitelist, email uniqueness, DOB parse). `public_user()` now returns `blood_group`, `city`, `state`.
+- **Sport-specific Leaderboard stats** — `GET /api/leaderboard` now returns `stat_columns`, `matches_played`, `matches_won` plus sport-specific totals. Cricket → Runs / Wickets; Football → Goals / Assists; Basketball → Points; other sports → generic Score. Ordering is now matches_won → points → matches_played. Frontend renders per-sport columns and mobile-friendly inline stats.
+- **Sport-specific Tournament UX** — Record button label per card is sport-aware ("Record runs / wickets", "Record goals", "Record points"…). `ScoreEntryModal` shows a sport-specific headline and human field labels (Runs scored, Wickets taken, Overs bowled; Goals (regulation)/(penalties)/Assists; etc.). `goals_pens` template now includes an `assists` field.
+- **Demo data enrichment** — seed now creates three sport-specific tournaments with recorded results: *City Cricket Shield*, *Winter Football League*, *Metro Basketball Classic*. Seed early-exit was removed; every step is individually idempotent so the new data back-fills existing databases without duplicating anything (verified across two restarts).
 
-Backend `7/7` Wave 4 pytest pass, frontend end-to-end 100% pass, all prior waves regression-clean.
+Backend `13/13` Wave 5 pytest pass; frontend E2E `100%` on P0-1..P0-5 plus full regression pass (all 13 coach tiles, athlete + parent flows, auth untouched).
 
-## Explicitly deferred to Wave 5
-- **`server.py` split into per-domain routers** — server.py is now **2,449 lines** across 12 domains (auth, teams, sessions, attendance, tasks, fees, tournaments, leaderboard, insights, community, push, pricing). A clean split needs a dedicated iteration with room to migrate shared dependencies (`db`, `get_current_user`, `require_role`, `VAPID_*`, `_send_push_to_user`, `hash_password`, `PRO_PRICING`) into a `deps.py` module first, then extract each router file. I intentionally skipped it here to keep the other 4 items well-tested rather than shipping a half-finished refactor.
+## Deferred / carried over
+- **Split `server.py` into per-domain routers** (P1) — now 2,632 lines. Router split (auth/profile, tournaments+scoring, leaderboard, verify, community, push) is due next wave; needs a shared `deps.py` first.
+- **Real Paddle checkout** replacing the UI placeholder (P2).
 
-## Known follow-ups (from tester feedback, all non-blocking)
-- `coach_history_pending()` does N+1 lookups (teams → members → users.find_one per athlete). Acceptable at demo scale; convert to a single `$in` aggregation once teams grow.
-- `referral/track` backfill path scans legacy coaches once. One-shot only; not repeated after ref_code is written.
+## Follow-ups flagged by testing agent (non-blocking)
+- P1 — Email change should require re-verification (currently silent), or set an `email_change_pending` flag.
+- P2 — Leaderboard aggregation is N+1 across `users.find_one`; batch via `$in` when scale grows.
+- P2 — Add `Field(max_length=80)` to city/state/name on `ProfileUpdateIn` (DoS hygiene).
+- P2 — `LeaderboardTile` header should always emit `lb-col-b` (even for single-stat sports) for consistent testability.
+- P2 — CoachDashboard team switcher still has `<span>` inside `<option>` (hydration warning, cosmetic).
+- P3 — `ScoreEntryModal` loads roster with an O(teams) request fan-out per open; add a bulk `/api/coach/roster` when useful.
 
-## Test credentials (all repeatable)
+## Test credentials (unchanged)
 - Coach: admin@caamp.app / Admin123!
 - Athlete: athlete@caamp.app / Athlete123!
 - Parent: parent@caamp.app / Parent123!
 - Academy: academy@caamp.app / Academy123!
 - Extra demo athletes (Athlete123!): aiden.demo, maya.demo, leo.demo, sofia.demo, noah.demo, emma.demo @caamp.app
+
+## Architecture snapshot
+- Backend (`/app/backend/server.py`, 2,632 lines) — FastAPI + Motor + APScheduler + PyWebPush, lifespan-managed.
+- Frontend (`/app/frontend/src/`) — React + Tailwind + Shadcn UI, PWA (service worker, VAPID push), routes under `/pages/{marketing,auth,app}`.
+- Emergent Google OAuth wired via Universal Key.
+- MongoDB collections: users, teams, team_members, sessions, attendance, tasks, fees, tournaments, tournament_participants, tournament_results, academies, parent_child, notifications_prefs, push_subscriptions, tournament_history (verify queue).
+
+## Product roadmap
+- P1: `server.py` router split, email re-verification, leaderboard batch aggregation.
+- P2: Real Paddle checkout, Insights CSV/PDF exports (audit), messaging channel per team, richer roster editor.
+- P3: Native install prompts, offline attendance capture, per-team custom scoring templates in UI.
