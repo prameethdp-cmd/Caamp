@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import MarketingNav from "@/components/MarketingNav";
 import MarketingFooter from "@/components/MarketingFooter";
 import { api } from "@/lib/api";
+import useSEO from "@/hooks/useSEO";
+import { useEffect } from "react";
 import { Check, Minus, Plus, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -40,10 +42,12 @@ export default function Pricing() {
   const [pricing, setPricing] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    document.title = "Pricing — CAAMP";
-  }, []);
-
+  useSEO({
+    title: "Pricing — CAAMP Sports Team OS | Free forever for athletes",
+    description: "CAAMP pricing in 13 currencies (USD, GBP, EUR, INR, AUD, CAD, SGD, AED, JPY, BRL, MXN, ZAR, NZD). Athletes free forever, Coach Free up to 5 athletes, Coach Pro from 25 athletes with 14-day free trial, Parent Pro to link unlimited children. VAT / GST / sales tax handled by Paddle.",
+    keywords: "CAAMP pricing, sports team app pricing, coach subscription, parent subscription, sports academy pricing, Paddle billing, cricket coach pricing, football team subscription",
+    path: "/pricing",
+  });
   useEffect(() => {
     setLoading(true);
     api

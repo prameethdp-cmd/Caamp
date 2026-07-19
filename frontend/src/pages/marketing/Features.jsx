@@ -9,6 +9,8 @@ import {
   Sparkles, Zap, Globe2, Star, Volleyball, Dumbbell,
 } from "lucide-react";
 
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
 const ROLES = [
   {
     key: "coach",
@@ -222,7 +224,7 @@ export default function Features() {
                 <article
                   key={f.title}
                   className="tile bg-white p-6"
-                  data-testid={`feature-${role.key}-${f.title.toLowerCase().replace(/[^a-z0-9]/g, "-").slice(0, 40)}`}
+                  data-testid={`feature-${role.key}-${slug(f.title).slice(0, 40)}`}
                 >
                   <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#DDEEE9] text-[#2E7D6B]">
                     <f.icon size={18} strokeWidth={2.25} />
@@ -252,7 +254,7 @@ export default function Features() {
               <article
                 key={s.name}
                 className="tile bg-white p-6"
-                data-testid={`sport-detail-${s.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+                data-testid={`sport-detail-${slug(s.name)}`}
               >
                 <div className="flex items-center gap-3">
                   <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#DDEEE9] text-[#2E7D6B]">
@@ -297,7 +299,7 @@ export default function Features() {
               <article
                 key={f.title}
                 className="tile bg-[#FAFAF3] p-6"
-                data-testid={`cross-feature-${f.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+                data-testid={`cross-feature-${slug(f.title)}`}
               >
                 <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#DDEEE9] text-[#2E7D6B]">
                   <f.icon size={18} strokeWidth={2.25} />

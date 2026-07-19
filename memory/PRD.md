@@ -1,6 +1,13 @@
 # CAAMP — Wave 6 shipped (Feb 2026)
 
-## What just shipped (Wave 7 — Feb 2026)
+## What just shipped (Wave 8 — Feb 2026)
+- **Subscription self-service on coach & parent profiles** — `SubscriptionCard` visible on own /app/profile for coaches and parents (hidden for athletes, academies, and strangers). Backend endpoints: `GET /api/subscription` (catalog + current), `POST /api/subscription/subscribe`, `POST /api/subscription/change-athletes` (coach-only, gated), `POST /api/subscription/cancel`. Coach can upgrade to Pro, scale athletes 25–500 via a live slider with monthly-total preview, cancel at any time (access continues until `renews_at`), and reactivate. Parent can subscribe to Parent Pro (link unlimited children) and cancel. `_redact_profile()` strips subscription for anyone but the owner.
+- **Marketing content overhaul with SEO** — `useSEO` hook (title, description, keywords, canonical, OG, Twitter cards, JSON-LD structured data). Home features array grew 6→15 tiles; new **Sports supported** section listing all 10 sports and their stats/formats. Features page fully rewritten with 4 role sections (Coach 10, Athlete 10, Parent 8, Academy 6), 10 detailed sport cards and 10 cross-cutting feature cards; anchor navigation and SoftwareApplication JSON-LD with a featureList.
+- **Testing polish** — slugified sport testids collapse consecutive hyphens (`sport-card-football-soccer` instead of `sport-card-football---soccer`); parent Pro plan card gets a distinct `plan-parent-pro` testid.
+
+Backend `16/16` Wave-8 pytest pass. Frontend Playwright green for all four roles (coach full upgrade/downgrade/cancel/reactivate flow, parent subscribe/cancel/reactivate, athlete & academy correctly hidden, stranger view redaction).
+
+
 - **Athlete privacy discoverability** — persistent `PrivacyStatusCard` on own profile (view mode, sidebar) with a one-tap `Make private / Make public` toggle plus a shortcut into the full 8-toggle editor. Answers "where is the setting?" without hunting through edit mode.
 - **Social links** — new fields `instagram_url`, `facebook_url`, `youtube_url` on the user model with strict domain validation (only instagram.com / facebook.com / fb.com / youtube.com / youtu.be allowed; auto-prefixes `https://`; other domains → 400). Colored icons render on every profile hero via `SocialLinks`; anchors use `target=_blank rel="noopener noreferrer"`.
 - **Get directions** — new `maps_url` field on the user model, gated to `coach` and `academy_owner` roles. Domain-locked to Google Maps: `google.com/maps`, `maps.google.com/maps`, `maps.app.goo.gl` and `goo.gl` only. Any user viewing a coach/academy profile with a link set sees a `Get directions` chip that opens Google Maps in a new tab. Empty string clears the field for anyone (no role gate on clear).

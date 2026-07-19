@@ -81,6 +81,8 @@ const features = [
   { icon: Award, title: "Verify history + referral tracking", body: "Coach-signed match results plus indexed referral codes so growth is measurable from day one." },
 ];
 
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
 const SPORTS = [
   {
     name: "Cricket",
@@ -363,7 +365,7 @@ export default function Home() {
               <article
                 key={s.name}
                 className={`tile p-6 ${i === 0 ? "bg-[#2E7D6B] text-white lg:col-span-1" : "bg-white"}`}
-                data-testid={`sport-card-${s.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+                data-testid={`sport-card-${slugify(s.name)}`}
               >
                 <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
                   <s.icon size={22} strokeWidth={2.25} />

@@ -208,7 +208,7 @@ export default function SubscriptionCard({ role, onCurrentChange }) {
             busy={busy}
           />
           <PlanCard
-            testid="plan-pro"
+            testid={isCoach ? "plan-coach-pro" : "plan-parent-pro"}
             label={proPlan.label}
             price={proPlan.subtotal_ex_tax ?? proPlan.price}
             symbol={proPlan.symbol}
