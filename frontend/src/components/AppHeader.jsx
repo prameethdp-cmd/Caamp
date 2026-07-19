@@ -30,16 +30,25 @@ export default function AppHeader({ subtitle, extra }) {
               0
             </span>
           </button>
-          <div
-            className="hidden items-center gap-2 border border-[#E1D9C6] rounded-xl bg-white px-3 py-2 shadow-soft sm:flex"
+          <button
+            type="button"
+            onClick={() => nav("/app/profile")}
             data-testid="app-user-chip"
+            title="Open my profile"
+            className="flex items-center gap-2 border border-[#E1D9C6] rounded-xl bg-white px-3 py-2 shadow-soft transition hover:border-[#2E7D6B] hover:bg-[#EFEADF]"
           >
-            <User size={14} />
-            <div className="text-left">
+            <div className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-[#DDEEE9] text-[#2E7D6B]">
+              {user?.photo_url ? (
+                <img src={user.photo_url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <User size={14} />
+              )}
+            </div>
+            <div className="hidden text-left sm:block">
               <p className="font-head text-xs font-bold uppercase leading-none">{user?.name}</p>
               <p className="font-mono text-[10px] uppercase leading-none text-black/60">{user?.role}</p>
             </div>
-          </div>
+          </button>
           <button
             type="button"
             aria-label="Sign out"

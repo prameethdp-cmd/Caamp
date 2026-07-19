@@ -168,6 +168,9 @@ def public_user(u: dict) -> dict:
         "role": u.get("role", "coach"),
         "country": u.get("country", "US"),
         "photo_url": u.get("photo_url"),
+        "cover_url": u.get("cover_url"),
+        "bio": u.get("bio"),
+        "phone": u.get("phone"),
         "auth_provider": u.get("auth_provider", "password"),
         "dob": u.get("dob"),
         "is_minor": u.get("is_minor", False),
@@ -176,8 +179,22 @@ def public_user(u: dict) -> dict:
         "blood_group": u.get("blood_group"),
         "city": u.get("city"),
         "state": u.get("state"),
+        "is_private": u.get("is_private", False),
+        "visibility": u.get("visibility") or DEFAULT_VISIBILITY.copy(),
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
+
+
+DEFAULT_VISIBILITY = {
+    "bio": True,
+    "dob": True,
+    "blood_group": True,
+    "city_state": True,
+    "followers": True,
+    "schedule": True,
+    "history": True,
+    "contact": False,  # phone/email hidden by default
+}
 
 
 async def get_current_user(request: Request,
@@ -773,15 +790,22 @@ async def me(user: dict = Depends(get_current_user)):
 
 
 class ProfileUpdateIn(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=120)
     email: Optional[EmailStr] = None
     dob: Optional[str] = None  # YYYY-MM-DD
     blood_group: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
+    city: Optional[str] = Field(default=None, max_length=80)
+    state: Optional[str] = Field(default=None, max_length=80)
+    bio: Optional[str] = Field(default=None, max_length=500)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    photo_url: Optional[str] = Field(default=None, max_length=2_500_000)  # ~1.8MB base64
+    cover_url: Optional[str] = Field(default=None, max_length=3_500_000)  # ~2.5MB base64
+    is_private: Optional[bool] = None
+    visibility: Optional[dict] = None
 
 
 VALID_BLOOD_GROUPS = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
+VISIBILITY_KEYS = {"bio", "dob", "blood_group", "city_state", "followers", "schedule", "history", "contact"}
 
 
 @api.put("/user/profile")
@@ -801,11 +825,10 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
             updates["email"] = new_email
     if body.dob is not None and body.dob != "":
         try:
-            calc_age(body.dob)  # validates YYYY-MM-DD
+            calc_age(body.dob)
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid date of birth (expected YYYY-MM-DD)")
         updates["dob"] = body.dob
-        # recompute minor flag for athletes
         if user.get("role") == "athlete":
             age = calc_age(body.dob)
             min_age = legal_age_for(user.get("country", "US"))
@@ -819,6 +842,29 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
         updates["city"] = body.city.strip() or None
     if body.state is not None:
         updates["state"] = body.state.strip() or None
+    if body.bio is not None:
+        updates["bio"] = body.bio.strip() or None
+    if body.phone is not None:
+        updates["phone"] = body.phone.strip() or None
+    if body.photo_url is not None:
+        val = body.photo_url.strip()
+        if val and not (val.startswith("data:image/") or val.startswith("http")):
+            raise HTTPException(status_code=400, detail="photo_url must be a data URL or http(s) URL")
+        updates["photo_url"] = val or None
+    if body.cover_url is not None:
+        val = body.cover_url.strip()
+        if val and not (val.startswith("data:image/") or val.startswith("http")):
+            raise HTTPException(status_code=400, detail="cover_url must be a data URL or http(s) URL")
+        updates["cover_url"] = val or None
+    if body.is_private is not None:
+        updates["is_private"] = bool(body.is_private)
+    if body.visibility is not None:
+        current = user.get("visibility") or DEFAULT_VISIBILITY.copy()
+        merged = {**DEFAULT_VISIBILITY, **current}
+        for k, v in body.visibility.items():
+            if k in VISIBILITY_KEYS:
+                merged[k] = bool(v)
+        updates["visibility"] = merged
 
     if not updates:
         return public_user(user)
@@ -831,6 +877,240 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
 @api.post("/auth/logout")
 async def logout(user: dict = Depends(get_current_user)):
     return {"ok": True}
+
+
+# =====================
+# Public User Profiles (any role) — respects privacy + visibility toggles
+# =====================
+
+async def _coach_of_athlete(coach_id: str, athlete_id: str) -> bool:
+    """True if coach owns a team that this athlete belongs to."""
+    async for t in db.teams.find({"coach_id": coach_id}):
+        m = await db.team_members.find_one({"team_id": str(t["_id"]), "athlete_id": athlete_id})
+        if m:
+            return True
+    return False
+
+
+def _redact_profile(target: dict, viewer: dict, is_owner: bool, is_coach_of_target: bool) -> dict:
+    """Return a public_user() dict with private/visibility rules applied."""
+    base = public_user(target)
+    if is_owner:
+        return base  # owner always sees everything
+
+    vis = base.get("visibility") or DEFAULT_VISIBILITY.copy()
+    is_private = base.get("is_private", False)
+
+    # Private profile & viewer is not a coach-of-target → return skeleton only
+    if is_private and not is_coach_of_target:
+        return {
+            "id": base["id"],
+            "name": base["name"],
+            "role": base["role"],
+            "photo_url": base.get("photo_url"),
+            "cover_url": base.get("cover_url"),
+            "is_private": True,
+            "visibility": {},
+            "email": None,
+        }
+
+    # Coach-of-target bypasses per-field visibility (they need the info to coach)
+    if is_coach_of_target:
+        base["_viewer_is_coach"] = True
+        return base
+
+    # Apply per-field visibility to strangers
+    if not vis.get("bio", True):
+        base["bio"] = None
+    if not vis.get("dob", True):
+        base["dob"] = None
+    if not vis.get("blood_group", True):
+        base["blood_group"] = None
+    if not vis.get("city_state", True):
+        base["city"] = None
+        base["state"] = None
+    if not vis.get("contact", False):
+        base["email"] = None
+        base["phone"] = None
+    # followers/schedule/history are handled by their dedicated endpoints
+    base["_hide_followers"] = not vis.get("followers", True)
+    base["_hide_schedule"] = not vis.get("schedule", True)
+    base["_hide_history"] = not vis.get("history", True)
+    return base
+
+
+@api.get("/users/search")
+async def search_users(q: str = "", role: Optional[str] = None, viewer: dict = Depends(get_current_user)):
+    """Global user search across every role (min 2 chars). Public profiles surface fully;
+    private profiles still show name/role/avatar so viewers know they exist."""
+    if len(q.strip()) < 2:
+        return []
+    query: dict = {"$or": [
+        {"name": {"$regex": q, "$options": "i"}},
+        {"email": {"$regex": q, "$options": "i"}},
+    ]}
+    if role and role in {"coach", "athlete", "parent", "academy_owner"}:
+        query["role"] = role
+    out = []
+    async for u in db.users.find(query).limit(30):
+        display = u.get("name", "")
+        if u.get("is_minor") and " " in display:
+            fn, ln = display.split(" ", 1)
+            display = f"{fn} {ln[0]}."
+        out.append({
+            "id": str(u["_id"]),
+            "name": display,
+            "role": u.get("role", ""),
+            "photo_url": u.get("photo_url"),
+            "city": (u.get("city") if not u.get("is_private") else None),
+            "is_private": u.get("is_private", False),
+        })
+    return out
+
+
+@api.get("/users/{user_id}")
+async def get_user_profile(user_id: str, viewer: dict = Depends(get_current_user)):
+    try:
+        target = await db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    is_owner = str(target["_id"]) == str(viewer["_id"])
+    is_coach = False
+    if not is_owner and viewer.get("role") == "coach" and target.get("role") == "athlete":
+        is_coach = await _coach_of_athlete(str(viewer["_id"]), str(target["_id"]))
+
+    profile = _redact_profile(target, viewer, is_owner, is_coach)
+
+    # Follow stats + is_following (visible if allowed & target is athlete)
+    if target.get("role") == "athlete" and not profile.get("_hide_followers"):
+        followers_count = await db.follows.count_documents({"following_id": user_id})
+        following_count = await db.follows.count_documents({"follower_id": user_id})
+        is_following = False
+        if not is_owner:
+            f = await db.follows.find_one({"follower_id": str(viewer["_id"]), "following_id": user_id})
+            is_following = bool(f)
+        profile["followers"] = followers_count
+        profile["following"] = following_count
+        profile["is_following"] = is_following
+
+    # Role-specific extras
+    if target.get("role") == "coach":
+        team_names = []
+        async for t in db.teams.find({"coach_id": str(target["_id"])}):
+            team_names.append({"id": str(t["_id"]), "name": t.get("name", ""), "sport": t.get("sport", "")})
+        profile["teams_coached"] = team_names
+        tours = []
+        async for t in db.tournaments.find({"host_id": str(target["_id"])}).sort("start_date", -1).limit(10):
+            tours.append({"id": str(t["_id"]), "name": t.get("name", ""), "sport": t.get("sport", ""), "start_date": t["start_date"].isoformat() if isinstance(t.get("start_date"), datetime) else t.get("start_date")})
+        profile["tournaments_hosted"] = tours
+
+    if target.get("role") == "academy_owner":
+        acads = []
+        async for a in db.academies.find({"owner_id": str(target["_id"])}):
+            acads.append({"id": str(a["_id"]), "name": a.get("name", ""), "sport": a.get("sport", ""), "location": a.get("location", "")})
+        profile["academies"] = acads
+
+    if target.get("role") == "parent":
+        children = []
+        async for link in db.parent_child.find({"parent_id": str(target["_id"]), "approved_by_parent": True, "approved_by_child": True}):
+            try:
+                c = await db.users.find_one({"_id": ObjectId(link["child_id"])})
+                if c:
+                    children.append({"id": str(c["_id"]), "name": c["name"], "photo_url": c.get("photo_url")})
+            except Exception:
+                pass
+        profile["children"] = children
+
+    return profile
+
+
+@api.get("/users/{user_id}/schedule")
+async def get_user_schedule(user_id: str, viewer: dict = Depends(get_current_user)):
+    """Athlete-only. Returns upcoming sessions/tournaments + tournament history.
+    Respects `visibility.schedule` and `visibility.history`."""
+    try:
+        target = await db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.get("role") != "athlete":
+        return {"upcoming_sessions": [], "upcoming_tournaments": [], "history": [], "results": []}
+
+    is_owner = str(target["_id"]) == str(viewer["_id"])
+    is_coach = False
+    if not is_owner and viewer.get("role") == "coach":
+        is_coach = await _coach_of_athlete(str(viewer["_id"]), user_id)
+
+    vis = target.get("visibility") or DEFAULT_VISIBILITY.copy()
+    is_private = target.get("is_private", False)
+    if is_private and not is_owner and not is_coach:
+        raise HTTPException(status_code=403, detail="This profile is private")
+
+    show_schedule = is_owner or is_coach or vis.get("schedule", True)
+    show_history = is_owner or is_coach or vis.get("history", True)
+
+    now = datetime.now(timezone.utc)
+    upcoming_sessions = []
+    upcoming_tournaments = []
+    if show_schedule:
+        team_ids = []
+        async for m in db.team_members.find({"athlete_id": user_id}):
+            team_ids.append(m["team_id"])
+        for tid in team_ids:
+            async for s in db.sessions.find({"team_id": tid, "scheduled_at": {"$gte": now}}).sort("scheduled_at", 1).limit(5):
+                t = await db.teams.find_one({"_id": ObjectId(tid)})
+                upcoming_sessions.append({
+                    "id": str(s["_id"]),
+                    "team_name": t["name"] if t else "",
+                    "scheduled_at": s["scheduled_at"].isoformat() if isinstance(s.get("scheduled_at"), datetime) else s.get("scheduled_at"),
+                    "note": s.get("note"),
+                })
+        # Upcoming tournaments the athlete's team joined
+        async for tp in db.tournament_participants.find({"team_id": {"$in": team_ids}}):
+            try:
+                tt = await db.tournaments.find_one({"_id": ObjectId(tp["tournament_id"])})
+                if tt and (tt.get("start_date") is None or tt["start_date"] >= now):
+                    upcoming_tournaments.append({
+                        "id": str(tt["_id"]),
+                        "name": tt.get("name", ""),
+                        "sport": tt.get("sport", ""),
+                        "start_date": tt["start_date"].isoformat() if isinstance(tt.get("start_date"), datetime) else tt.get("start_date"),
+                    })
+            except Exception:
+                pass
+        upcoming_sessions.sort(key=lambda x: x["scheduled_at"])
+
+    history = []
+    results = []
+    if show_history:
+        async for h in db.tournament_history.find({"athlete_id": user_id}).sort("date", -1).limit(30):
+            history.append(_hist_out(h))
+        # tournament results table (coach-recorded)
+        async for r in db.tournament_results.find({"athlete_id": user_id}):
+            try:
+                tt = await db.tournaments.find_one({"_id": ObjectId(r["tournament_id"])})
+                if tt and tt.get("start_date") and tt["start_date"] < now:
+                    results.append({
+                        "tournament_name": tt.get("name", ""),
+                        "sport": tt.get("sport", ""),
+                        "date": tt["start_date"].isoformat() if isinstance(tt.get("start_date"), datetime) else tt.get("start_date"),
+                        "placement": r.get("placement"),
+                        "score": r.get("score") or {},
+                    })
+            except Exception:
+                pass
+        results.sort(key=lambda x: x.get("date") or "", reverse=True)
+
+    return {
+        "upcoming_sessions": upcoming_sessions,
+        "upcoming_tournaments": upcoming_tournaments,
+        "history": history,
+        "results": results,
+    }
 
 
 # =====================
@@ -2247,7 +2527,7 @@ class FollowIn(BaseModel):
 
 
 @api.post("/follows")
-async def follow_athlete(body: FollowIn, user: dict = Depends(require_role("athlete"))):
+async def follow_athlete(body: FollowIn, user: dict = Depends(get_current_user)):
     if body.athlete_id == str(user["_id"]):
         raise HTTPException(status_code=400, detail="Cannot follow yourself")
     target = await db.users.find_one({"_id": ObjectId(body.athlete_id), "role": "athlete"})
@@ -2266,7 +2546,7 @@ async def follow_athlete(body: FollowIn, user: dict = Depends(require_role("athl
 
 
 @api.delete("/follows/{athlete_id}")
-async def unfollow(athlete_id: str, user: dict = Depends(require_role("athlete"))):
+async def unfollow(athlete_id: str, user: dict = Depends(get_current_user)):
     await db.follows.delete_one({"follower_id": str(user["_id"]), "following_id": athlete_id})
     return {"ok": True}
 

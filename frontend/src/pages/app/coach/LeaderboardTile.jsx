@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import AppHeader from "@/components/AppHeader";
-import { ChevronLeft, Medal, Trophy } from "lucide-react";
+import { ChevronLeft, Medal, Trophy, Lock } from "lucide-react";
 
 const SPORTS = ["", "Football", "Basketball", "Tennis", "Cricket", "Athletics (Track)", "Swimming", "Badminton", "Hockey", "Volleyball", "Rugby"];
 const AGE_BANDS = [
@@ -20,11 +21,28 @@ const SCOPES = [
 ];
 
 export default function LeaderboardTile() {
+  const nav = useNavigate();
   const [scope, setScope] = useState("national");
   const [sport, setSport] = useState("");
   const [ageBand, setAgeBand] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const openAthlete = async (athleteId, displayName) => {
+    try {
+      const { data: p } = await api.get(`/users/${athleteId}`);
+      if (p.is_private && !p._viewer_is_coach) {
+        toast.message(`${displayName} has set their profile to private`, {
+          description: "Only they and their coach can see the full details.",
+          icon: <Lock size={14} />,
+        });
+        return;
+      }
+      nav(`/app/u/${athleteId}`);
+    } catch (e) {
+      toast.error("Could not open profile");
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -87,9 +105,11 @@ export default function LeaderboardTile() {
               )}
             </div>
             {data.entries.map((e, i) => (
-              <div
+              <button
+                type="button"
+                onClick={() => openAthlete(e.athlete_id, e.name)}
                 key={e.athlete_id}
-                className={`grid grid-cols-[52px_1fr_auto] items-center gap-3 border-b border-[#E1D9C6] p-4 last:border-b-0 md:grid-cols-[64px_1fr_repeat(4,minmax(0,80px))] ${i < 3 ? "bg-[#EFEADF]" : ""}`}
+                className={`grid w-full grid-cols-[52px_1fr_auto] items-center gap-3 border-b border-[#E1D9C6] p-4 text-left transition last:border-b-0 hover:bg-[#FAFAF3] md:grid-cols-[64px_1fr_repeat(4,minmax(0,80px))] ${i < 3 ? "bg-[#EFEADF]" : ""}`}
                 data-testid={`lb-row-${e.rank}`}
               >
                 <span className={`grid h-10 w-10 place-items-center rounded-xl font-display text-xl ${i === 0 ? "bg-[#E58A4C] text-white" : i === 1 ? "bg-[#DDEEE9] text-[#2E7D6B]" : i === 2 ? "bg-[#EFEADF] text-[#1A2530]" : "bg-white text-[#4B5866] border border-[#E1D9C6]"}`}>
@@ -124,7 +144,7 @@ export default function LeaderboardTile() {
                   <span className="font-display text-xl">{e.points}</span>
                   <span className="font-mono text-xs uppercase text-[#4B5866]">pts</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}

@@ -25,6 +25,8 @@ import AcademiesTile from "@/pages/app/coach/AcademiesTile";
 import PracticeMatchesTile from "@/pages/app/coach/PracticeMatchesTile";
 import VerifyHistoryTile from "@/pages/app/coach/VerifyHistoryTile";
 import SettingsTile from "@/pages/app/SettingsTile";
+import UserProfile from "@/pages/app/UserProfile";
+import GlobalSearchFAB from "@/components/GlobalSearchFAB";
 
 function App() {
   return (
@@ -49,6 +51,8 @@ function App() {
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>} />
             <Route path="/app/settings" element={<RequireAuth><SettingsTile /></RequireAuth>} />
+            <Route path="/app/profile" element={<RequireAuth><UserProfile /></RequireAuth>} />
+            <Route path="/app/u/:userId" element={<RequireAuth><UserProfile /></RequireAuth>} />
             <Route path="/app/coach/teams" element={<RequireAuth role="coach"><TeamsTile /></RequireAuth>} />
             <Route path="/app/coach/roster" element={<RequireAuth role="coach"><RosterTile /></RequireAuth>} />
             <Route path="/app/coach/attendance" element={<RequireAuth role="coach"><AttendanceTile /></RequireAuth>} />
@@ -63,6 +67,7 @@ function App() {
             <Route path="/app/coach/verify-history" element={<RequireAuth role="coach"><VerifyHistoryTile /></RequireAuth>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <GlobalSearchFAB />
         </AuthProvider>
       </BrowserRouter>
     </div>
