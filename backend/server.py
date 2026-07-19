@@ -39,16 +39,9 @@ ACCESS_TOKEN_HOURS = 24 * 30
 
 Role = Literal["coach", "athlete", "parent", "academy_owner"]
 
-app = FastAPI(title="CAAMP API", version="0.2.0")
+# App instance is created later — after the lifespan function is defined
+# (see the "Lifespan" section further down).
 api = APIRouter(prefix="/api")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -326,13 +319,19 @@ class ParentConnectApprove(BaseModel):
     approve: bool
 
 
+from contextlib import asynccontextmanager
+
+
 # =====================
-# Startup
+# Lifespan (replaces deprecated @app.on_event)
 # =====================
 
-@app.on_event("startup")
-async def startup():
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # ---- Startup ----
     await db.users.create_index("email", unique=True)
+    await db.users.create_index("ref_code")
     await db.teams.create_index("joining_code", unique=True)
     await db.teams.create_index("coach_id")
     await db.team_members.create_index([("team_id", 1), ("athlete_id", 1)], unique=True)
@@ -404,6 +403,20 @@ async def startup():
         logger.warning(f"Scheduler could not start: {e}")
 
     logger.info("CAAMP API startup complete")
+    yield
+    # ---- Shutdown ----
+    client.close()
+
+
+# Now that lifespan is defined, build the FastAPI app and wire middleware.
+app = FastAPI(title="CAAMP API", version="0.3.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 async def seed_demo_data():
@@ -546,11 +559,6 @@ async def seed_demo_data():
         )
 
     logger.info("Demo seed data ensured.")
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    client.close()
 
 
 # =====================
@@ -2216,11 +2224,90 @@ async def list_history(user: dict = Depends(require_role("athlete"))):
     return out
 
 
+# ----- Coach verification of self-added tournament history -----
+
+def _coach_visible_athlete_ids(coach_id: str):
+    async def gen():
+        seen = set()
+        async for m in db.team_members.find():
+            if m.get("athlete_id") in seen:
+                continue
+            # is this member on a team owned by this coach?
+            t = await db.teams.find_one({"_id": ObjectId(m["team_id"])})
+            if t and t["coach_id"] == coach_id:
+                seen.add(m["athlete_id"])
+                yield m["athlete_id"]
+    return gen()
+
+
+@api.get("/coach/history/pending")
+async def coach_history_pending(user: dict = Depends(require_role("coach"))):
+    """List every self-added tournament history entry that's still awaiting verification
+    for any athlete on a team owned by this coach."""
+    coach_id = str(user["_id"])
+    athlete_ids = []
+    # collect all athlete ids across the coach's teams
+    async for t in db.teams.find({"coach_id": coach_id}):
+        async for m in db.team_members.find({"team_id": str(t["_id"])}):
+            if m["athlete_id"] not in athlete_ids:
+                athlete_ids.append(m["athlete_id"])
+    if not athlete_ids:
+        return []
+    out = []
+    async for h in db.tournament_history.find({
+        "athlete_id": {"$in": athlete_ids},
+        "verified": False,
+    }).sort("created_at", -1):
+        try:
+            u = await db.users.find_one({"_id": ObjectId(h["athlete_id"])})
+            aname = u.get("name") if u else "Unknown"
+        except Exception:
+            aname = "Unknown"
+        out.append({
+            **_hist_out(h),
+            "athlete_id": h["athlete_id"],
+            "athlete_name": aname,
+            "certificate_data_url": h.get("certificate_data_url"),
+        })
+    return out
+
+
+class HistoryVerifyIn(BaseModel):
+    approve: bool
+
+
+@api.patch("/coach/history/{history_id}")
+async def coach_history_verify(history_id: str, body: HistoryVerifyIn, user: dict = Depends(require_role("coach"))):
+    h = await db.tournament_history.find_one({"_id": ObjectId(history_id)})
+    if not h:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    # ensure the athlete belongs to one of this coach's teams
+    coach_id = str(user["_id"])
+    is_mine = False
+    async for t in db.teams.find({"coach_id": coach_id}):
+        m = await db.team_members.find_one({"team_id": str(t["_id"]), "athlete_id": h["athlete_id"]})
+        if m:
+            is_mine = True
+            break
+    if not is_mine:
+        raise HTTPException(status_code=403, detail="Not one of your athletes")
+    if body.approve:
+        await db.tournament_history.update_one(
+            {"_id": ObjectId(history_id)},
+            {"$set": {"verified": True, "verified_by": coach_id, "verified_at": datetime.now(timezone.utc)}},
+        )
+    else:
+        await db.tournament_history.delete_one({"_id": ObjectId(history_id)})
+    return {"ok": True}
+
+
 # ----- Referral program -----
 
 @api.get("/referral/summary")
 async def referral_summary(user: dict = Depends(require_role("coach"))):
-    ref_code = str(user["_id"])[-8:].upper()
+    ref_code = user.get("ref_code") or str(user["_id"])[-8:].upper()
+    if not user.get("ref_code"):
+        await db.users.update_one({"_id": user["_id"]}, {"$set": {"ref_code": ref_code}})
     referred = await db.referrals.count_documents({"referrer_id": str(user["_id"])})
     credits = await db.referral_credits.aggregate([
         {"$match": {"user_id": str(user["_id"])}},
@@ -2242,26 +2329,34 @@ class ReferralTrackIn(BaseModel):
 
 @api.post("/referral/track")
 async def track_referral(body: ReferralTrackIn, user: dict = Depends(get_current_user)):
-    """Called after a new user registers via a ref link. The frontend passes the ref code."""
+    """Called after a new user registers via a ref link. O(1) lookup via ref_code index."""
     code = body.code.strip().upper()
     if not code:
         return {"ok": False}
-    # find referrer whose last-8-id chars match
-    async for c in db.users.find({"role": "coach"}):
-        if str(c["_id"])[-8:].upper() == code:
-            if str(c["_id"]) == str(user["_id"]):
-                return {"ok": False, "reason": "self"}
-            await db.referrals.update_one(
-                {"referrer_id": str(c["_id"]), "referred_id": str(user["_id"])},
-                {"$setOnInsert": {
-                    "referrer_id": str(c["_id"]),
-                    "referred_id": str(user["_id"]),
-                    "created_at": datetime.now(timezone.utc),
-                }},
-                upsert=True,
-            )
-            return {"ok": True, "referrer_name": c.get("name")}
-    return {"ok": False, "reason": "not_found"}
+    # Fast path: indexed ref_code lookup
+    referrer = await db.users.find_one({"ref_code": code, "role": "coach"})
+    if not referrer:
+        # Backfill path: legacy coaches without ref_code — one-shot scan + assign
+        async for c in db.users.find({"role": "coach", "ref_code": {"$exists": False}}):
+            candidate = str(c["_id"])[-8:].upper()
+            await db.users.update_one({"_id": c["_id"]}, {"$set": {"ref_code": candidate}})
+            if candidate == code:
+                referrer = c
+                break
+    if not referrer:
+        return {"ok": False, "reason": "not_found"}
+    if str(referrer["_id"]) == str(user["_id"]):
+        return {"ok": False, "reason": "self"}
+    await db.referrals.update_one(
+        {"referrer_id": str(referrer["_id"]), "referred_id": str(user["_id"])},
+        {"$setOnInsert": {
+            "referrer_id": str(referrer["_id"]),
+            "referred_id": str(user["_id"]),
+            "created_at": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "referrer_name": referrer.get("name")}
 
 
 # ----- Scheduler (APScheduler) -----

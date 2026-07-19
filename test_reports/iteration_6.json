@@ -1,0 +1,31 @@
+{
+  "summary": "CAAMP Wave 4 (partial) end-to-end retest — backend + frontend both GREEN. Backend: 7/7 pytest cases pass in /app/backend/tests/test_wave4.py. Confirmed lifespan migration is live (backend.err.log shows 'APScheduler started' + 'CAAMP API startup complete', ZERO 'on_event is deprecated' warnings). GET /api/referral/summary as coach admin@caamp.app persists ref_code on the users document — verified by directly querying MongoDB (users.findOne({email:'admin@caamp.app'}).ref_code) after unsetting it: first call returns 8-char UPPER code and Mongo doc is updated in the same request; second call returns the identical code with no re-scan. POST /api/referral/track with that code from a freshly-registered athlete increments referred_count (indexed lookup path). Coach verification endpoints: GET /api/coach/history/pending returns pending entries with athlete_name='Demo Athlete' and has_certificate=true; PATCH {approve:true} sets verified=true (athlete list now shows verified=true on the row); PATCH {approve:false} deletes the row; PATCH by a DIFFERENT coach (not the athlete's team owner) correctly returns 403. Frontend: coach dashboard now shows 13 tiles including new coach-tile-verify labeled 'Verify History' (sits alongside Leaderboard). Clicking it navigates to /app/coach/verify-history. On the Verify page, seeded pending entry rendered verify-row-<id>, verify-approve-<id>, verify-decline-<id>, verify-preview-<id>. Preview modal opens with <img alt='Certificate'> loaded from the base64 data URL. Clicking Approve fires a 'Verified' toast and the row disappears from the list. After that, logging back in as athlete@caamp.app shows the same 'W4 UI test cup' entry now flagged VERIFIED in athlete-history (green pill). AthleteDashboard refactor: athlete-upcoming, athlete-follows, athlete-history all render identically (extracted subcomponents from /pages/app/athlete/*.jsx — no visual/behavioral regression). Coach regression: all Wave 2/3 tiles (teams, tournaments, leaderboard, insights, attendance, fees, tasks, assistant, academies, roster, practice-matches, settings) still present.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CoachDashboard team-switcher <select>", "issue": "Carry-over from prior iterations — hydration warning: <span> cannot be a child of <option>. Not observed to break functionality but noisy in console.", "selector": "[data-testid=team-switcher] option > span", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave4.py",
+    "/app/test_reports/pytest/wave4_results.xml"
+  ],
+  "action_items": [
+    "(carry-over LOW) Remove <span> inside <option> in CoachDashboard team-switcher to clear hydration warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 2449 lines — Wave 5 router split is well overdue; verify + referral + history + auth all in one module makes review painful.",
+    "coach_history_pending() does N+1 finds: iterates teams -> team_members -> users.find_one per athlete. Fine at demo scale but should be a single $in query + aggregate lookup once teams grow.",
+    "TournamentHistoryIn.certificate_data_url still has no server-side max-length cap (client enforces 2 MB) — trivial DoS via 20 MB base64 blob. Recommend Field(max_length=3_000_000).",
+    "referral/track backfill path (async for c in db.users.find(...ref_code:{$exists:False})) will scan every legacy coach on the first miss — one-shot but O(N) on cold start. Acceptable since ref_code index now exists and backfill only runs once per legacy coach."
+  ],
+  "updated_files": ["/app/backend/tests/test_wave4.py", "/app/test_reports/iteration_6.json"],
+  "success_rate": {"backend": "100% (7/7 wave4 pytest)", "frontend": "100% for Wave 4 coach verify + athlete refactor + regression"},
+  "test_credentials": "Coach admin@caamp.app / Admin123!, Athlete athlete@caamp.app / Athlete123! (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Athlete@caamp.app POSTed 'W4 UI test cup' (Football, #2, 2025-11-01, tiny PNG cert) which was then Approved via coach UI. A few TEST_W4_* history rows were created and left in pending or deleted per the test flow. One TEST_W4_403_* entry remains pending on Demo Athlete (created by the 403 test).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Wave 4 partial is fully green. Server.py split into routers is DEFERRED to Wave 5 — do not treat 2449-line server.py as a bug. Referral summary now writes ref_code on the coach doc; if you reset a coach's ref_code in Mongo for testing, expect the very next /api/referral/summary GET to backfill it. Coach verification page is at /app/coach/verify-history with data-testids verify-row-<id>/verify-approve-<id>/verify-decline-<id>/verify-preview-<id>. AthleteDashboard is now composed from /pages/app/athlete/{UpcomingRSVPCard,FollowsCard,TournamentHistoryCard}.jsx — trimmed to 288 lines."
+}

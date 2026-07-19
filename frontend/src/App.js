@@ -23,6 +23,7 @@ import InsightsTile from "@/pages/app/coach/InsightsTile";
 import AssistantTile from "@/pages/app/coach/AssistantTile";
 import AcademiesTile from "@/pages/app/coach/AcademiesTile";
 import PracticeMatchesTile from "@/pages/app/coach/PracticeMatchesTile";
+import VerifyHistoryTile from "@/pages/app/coach/VerifyHistoryTile";
 import SettingsTile from "@/pages/app/SettingsTile";
 
 function App() {
@@ -59,6 +60,7 @@ function App() {
             <Route path="/app/coach/assistant" element={<RequireAuth role="coach"><AssistantTile /></RequireAuth>} />
             <Route path="/app/coach/academies" element={<RequireAuth role="coach"><AcademiesTile /></RequireAuth>} />
             <Route path="/app/coach/practice-matches" element={<RequireAuth role="coach"><PracticeMatchesTile /></RequireAuth>} />
+            <Route path="/app/coach/verify-history" element={<RequireAuth role="coach"><VerifyHistoryTile /></RequireAuth>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>

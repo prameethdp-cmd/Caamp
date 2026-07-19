@@ -20,6 +20,7 @@ import {
   BarChart3,
   Medal,
   Settings,
+  ShieldCheck,
   ChevronDown,
   Plus,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const tiles = [
   { key: "practice-matches", label: "Practice Matches", icon: Swords, color: "bg-white", to: "/app/coach/practice-matches", info: "Informal matches with running scores across your teams." },
   { key: "tournaments", label: "Tournaments", icon: Trophy, color: "bg-white", to: "/app/coach/tournaments", info: "Create tournaments and score with sport-specific templates." },
   { key: "leaderboard", label: "Leaderboard", icon: Medal, color: "bg-white", to: "/app/coach/leaderboard", info: "Team → City → State → National, with age and sport filters." },
+  { key: "verify", label: "Verify History", icon: ShieldCheck, color: "bg-white", to: "/app/coach/verify-history", info: "Approve or decline athletes' self-added tournament certificates." },
   { key: "insights", label: "Insights & Reports", icon: BarChart3, color: "bg-white", to: "/app/coach/insights", info: "Attendance trends plus CSV and PDF exports." },
   { key: "settings", label: "Settings", icon: Settings, color: "bg-white", to: "/app/settings", info: "Notifications, profile and preferences." },
 ];
@@ -124,7 +126,7 @@ function Tile({ tile, activeTeamId }) {
       <button
         type="button"
         onClick={() => {
-          if (!activeTeamId && tile.key !== "teams" && tile.key !== "assistant" && tile.key !== "academies" && tile.key !== "leaderboard" && tile.key !== "settings") {
+          if (!activeTeamId && tile.key !== "teams" && tile.key !== "assistant" && tile.key !== "academies" && tile.key !== "leaderboard" && tile.key !== "settings" && tile.key !== "verify") {
             toast.error("Create a team first.");
             nav("/app/coach/teams");
             return;
