@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   ChevronLeft, Camera, Save, Lock, Globe2, UserPlus, UserMinus,
   MapPin, Cake, Droplet, Phone, Mail, ShieldCheck, Trophy, Calendar,
-  Users as UsersIcon, School, Baby,
+  Users as UsersIcon, School, Baby, MailCheck, X as XIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -67,6 +67,9 @@ export default function UserProfile() {
       const { data } = await api.get(`/users/${targetId}`);
       setProfile(data);
       setLocked(!!data.is_private && !isMe && !data._viewer_is_coach);
+      if (isMe && data.pending_email) {
+        setPending((prev) => prev || { pending_email: data.pending_email, code: null, expires_at: null });
+      }
       if (data.role === "athlete" && !data._hide_schedule) {
         try {
           const sr = await api.get(`/users/${targetId}/schedule`);
@@ -129,6 +132,10 @@ export default function UserProfile() {
     } catch (e) { toast.error("Could not read image"); }
   };
 
+  const [pending, setPending] = useState(null); // {pending_email, code, expires_at, ttl_minutes, demo_mode}
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+
   const save = async () => {
     setSaving(true);
     try {
@@ -136,12 +143,53 @@ export default function UserProfile() {
       const { data } = await api.put("/user/profile", payload);
       setProfile((p) => ({ ...p, ...data }));
       await refresh();
-      toast.success("Profile updated");
-      setEditing(false);
+      if (data.email_change_pending) {
+        setPending(data.email_change_pending);
+        toast.info(`Verify your new email — code sent (demo mode: ${data.email_change_pending.code})`);
+      } else {
+        toast.success("Profile updated");
+        setEditing(false);
+      }
     } catch (e) {
       toast.error(e.response?.data?.detail || "Could not save profile");
     }
     setSaving(false);
+  };
+
+  const verifyEmailChange = async () => {
+    setVerifying(true);
+    try {
+      const { data } = await api.post("/user/email-change/verify", { code: verifyCode.trim() });
+      setProfile((p) => ({ ...p, ...data, email_change_pending: null }));
+      setForm((f) => ({ ...f, email: data.email }));
+      setPending(null);
+      setVerifyCode("");
+      await refresh();
+      toast.success("Email verified & updated");
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Verification failed");
+    }
+    setVerifying(false);
+  };
+
+  const cancelEmailChange = async () => {
+    try {
+      await api.post("/user/email-change/cancel");
+      setPending(null);
+      setVerifyCode("");
+      setForm((f) => ({ ...f, email: profile.email }));
+      await refresh();
+      toast.success("Email change cancelled");
+    } catch (e) { toast.error("Could not cancel"); }
+  };
+
+  const resendCode = async () => {
+    if (!pending?.pending_email) return;
+    try {
+      const { data } = await api.post("/user/email-change/request", { new_email: pending.pending_email });
+      setPending(data);
+      toast.info(`New code generated (demo mode: ${data.code})`);
+    } catch (e) { toast.error(e.response?.data?.detail || "Could not resend"); }
   };
 
   const followerDisplay = useMemo(() => {
@@ -168,6 +216,56 @@ export default function UserProfile() {
         <button type="button" onClick={() => nav(-1)} className="inline-flex items-center gap-2 font-head text-sm font-bold" data-testid="profile-back">
           <ChevronLeft size={16} /> Back
         </button>
+
+        {isMe && pending && (
+          <div className="mt-4 rounded-2xl border-2 border-[#E58A4C] bg-[#FDF3EA] p-5 shadow-soft" data-testid="email-verify-banner">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#E58A4C]">
+                  <MailCheck size={14} /> Verify new email
+                </p>
+                <h3 className="mt-1 font-display text-xl">
+                  Confirm the change to <span className="font-mono text-lg text-[#1A2530]">{pending.pending_email}</span>
+                </h3>
+                <p className="mt-1 font-body text-sm text-[#4B5866]">
+                  Enter the 6-digit code below to complete the change. Your current email <span className="font-mono">{profile.email}</span> stays active until verification.
+                </p>
+                {pending.code && (
+                  <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-dashed border-[#E58A4C] bg-white px-3 py-2 font-mono text-sm" data-testid="email-verify-demo-code">
+                    Demo mode code: <span className="font-display text-2xl tracking-widest text-[#E58A4C]">{pending.code}</span>
+                    <span className="font-mono text-[10px] uppercase text-[#4B5866]">In production this would be emailed. Expires in 15 minutes.</span>
+                  </p>
+                )}
+              </div>
+              <button type="button" onClick={cancelEmailChange} data-testid="email-verify-cancel" className="btn-outline text-sm">
+                <XIcon size={16} /> Cancel change
+              </button>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <input
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="123456"
+                value={verifyCode}
+                onChange={(e) => setVerifyCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                data-testid="email-verify-code-input"
+                className="input-field !w-40 text-center font-mono text-xl tracking-widest"
+              />
+              <button
+                type="button"
+                onClick={verifyEmailChange}
+                disabled={verifying || verifyCode.length !== 6}
+                data-testid="email-verify-submit"
+                className="btn-primary text-sm"
+              >
+                <MailCheck size={16} /> {verifying ? "Verifying…" : "Verify & switch"}
+              </button>
+              <button type="button" onClick={resendCode} data-testid="email-verify-resend" className="btn-outline text-sm">
+                Resend code
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* COVER + AVATAR */}
         <div className="relative mt-4 overflow-hidden rounded-3xl border border-[#E1D9C6] bg-white shadow-soft" data-testid="profile-hero">
@@ -337,7 +435,10 @@ function EditForm({ form, setForm }) {
       <h2 className="mt-1 font-display text-2xl">Personal details</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Field label="Full name"><input required value={form.name || ""} onChange={set("name")} data-testid="profile-name-input" className="input-field mt-1" /></Field>
-        <Field label="Email"><input required type="email" value={form.email || ""} onChange={set("email")} data-testid="profile-email-input" className="input-field mt-1" /></Field>
+        <Field label="Email">
+          <input required type="email" value={form.email || ""} onChange={set("email")} data-testid="profile-email-input" className="input-field mt-1" />
+          <span className="mt-1 block font-body text-xs text-[#4B5866]" data-testid="profile-email-hint">Changing email sends a 6-digit code to the new address for verification.</span>
+        </Field>
         <Field label="Bio (max 500 chars)"><textarea rows={3} maxLength={500} value={form.bio || ""} onChange={set("bio")} data-testid="profile-bio-input" className="input-field mt-1" /></Field>
         <Field label="Phone"><input value={form.phone || ""} onChange={set("phone")} data-testid="profile-phone-input" className="input-field mt-1" /></Field>
         <Field label="Date of birth"><input type="date" value={form.dob || ""} onChange={set("dob")} data-testid="profile-dob-input" className="input-field mt-1" /></Field>

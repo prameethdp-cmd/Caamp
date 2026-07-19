@@ -182,6 +182,7 @@ def public_user(u: dict) -> dict:
         "state": u.get("state"),
         "is_private": u.get("is_private", False),
         "visibility": u.get("visibility") or DEFAULT_VISIBILITY.copy(),
+        "pending_email": u.get("pending_email"),
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
 
@@ -817,13 +818,29 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
         if len(n) < 2:
             raise HTTPException(status_code=400, detail="Name must be at least 2 characters")
         updates["name"] = n
+    email_change_pending = None
     if body.email is not None:
         new_email = body.email.lower().strip()
         if new_email != user["email"]:
             existing = await db.users.find_one({"email": new_email})
             if existing and str(existing["_id"]) != str(user["_id"]):
                 raise HTTPException(status_code=400, detail="Email already in use by another account")
-            updates["email"] = new_email
+            # Do NOT mutate the email yet. Kick off a verification request instead.
+            code, expires_at = _generate_email_change_code()
+            await db.users.update_one(
+                {"_id": user["_id"]},
+                {"$set": {
+                    "pending_email": new_email,
+                    "pending_email_code": code,
+                    "pending_email_expires_at": expires_at,
+                }},
+            )
+            email_change_pending = {
+                "pending_email": new_email,
+                "code": code,  # demo-mode: exposed in response so UI can display it
+                "expires_at": expires_at.isoformat(),
+                "demo_mode": True,
+            }
     if body.dob is not None and body.dob != "":
         try:
             calc_age(body.dob)
@@ -867,12 +884,100 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
                 merged[k] = bool(v)
         updates["visibility"] = merged
 
-    if not updates:
+    if not updates and not email_change_pending:
         return public_user(user)
 
-    await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
+    if updates:
+        await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
+    refreshed = await db.users.find_one({"_id": user["_id"]})
+    out = public_user(refreshed)
+    if email_change_pending:
+        out["email_change_pending"] = email_change_pending
+    return out
+
+
+# --- Email change re-verification (demo-mode OTP) --------------------------
+EMAIL_CHANGE_TTL_MINUTES = 15
+
+
+def _generate_email_change_code() -> tuple[str, datetime]:
+    code = "".join(secrets.choice(string.digits) for _ in range(6))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=EMAIL_CHANGE_TTL_MINUTES)
+    return code, expires_at
+
+
+class EmailChangeRequestIn(BaseModel):
+    new_email: EmailStr
+
+
+class EmailChangeVerifyIn(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
+
+
+@api.post("/user/email-change/request")
+async def request_email_change(body: EmailChangeRequestIn, user: dict = Depends(get_current_user)):
+    new_email = body.new_email.lower().strip()
+    if new_email == user["email"]:
+        raise HTTPException(status_code=400, detail="That's already your current email")
+    existing = await db.users.find_one({"email": new_email})
+    if existing and str(existing["_id"]) != str(user["_id"]):
+        raise HTTPException(status_code=400, detail="Email already in use by another account")
+    code, expires_at = _generate_email_change_code()
+    await db.users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {
+            "pending_email": new_email,
+            "pending_email_code": code,
+            "pending_email_expires_at": expires_at,
+        }},
+    )
+    return {
+        "pending_email": new_email,
+        "code": code,  # demo mode: shown inline in the UI
+        "expires_at": expires_at.isoformat(),
+        "ttl_minutes": EMAIL_CHANGE_TTL_MINUTES,
+        "demo_mode": True,
+    }
+
+
+@api.post("/user/email-change/verify")
+async def verify_email_change(body: EmailChangeVerifyIn, user: dict = Depends(get_current_user)):
+    pending_email = user.get("pending_email")
+    stored_code = user.get("pending_email_code")
+    expires_at = user.get("pending_email_expires_at")
+    if not pending_email or not stored_code or not expires_at:
+        raise HTTPException(status_code=400, detail="No pending email change to verify")
+    if isinstance(expires_at, datetime) and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if not isinstance(expires_at, datetime) or datetime.now(timezone.utc) > expires_at:
+        await db.users.update_one({"_id": user["_id"]}, {"$unset": {
+            "pending_email": "", "pending_email_code": "", "pending_email_expires_at": "",
+        }})
+        raise HTTPException(status_code=400, detail="Verification code expired — request a new one")
+    if body.code.strip() != stored_code:
+        raise HTTPException(status_code=400, detail="Incorrect verification code")
+    # collision safety check just before the swap
+    conflict = await db.users.find_one({"email": pending_email, "_id": {"$ne": user["_id"]}})
+    if conflict:
+        await db.users.update_one({"_id": user["_id"]}, {"$unset": {
+            "pending_email": "", "pending_email_code": "", "pending_email_expires_at": "",
+        }})
+        raise HTTPException(status_code=400, detail="Email became unavailable — please try a different one")
+    await db.users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"email": pending_email},
+         "$unset": {"pending_email": "", "pending_email_code": "", "pending_email_expires_at": ""}},
+    )
     refreshed = await db.users.find_one({"_id": user["_id"]})
     return public_user(refreshed)
+
+
+@api.post("/user/email-change/cancel")
+async def cancel_email_change(user: dict = Depends(get_current_user)):
+    await db.users.update_one({"_id": user["_id"]}, {"$unset": {
+        "pending_email": "", "pending_email_code": "", "pending_email_expires_at": "",
+    }})
+    return {"ok": True}
 
 
 @api.post("/auth/logout")
