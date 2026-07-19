@@ -11,11 +11,25 @@ const FIELD_LABELS = {
   distance_m: "Distance (metres)",
   laps: "Laps",
   points: "Points",
-  runs: "Runs",
-  wickets: "Wickets",
-  overs: "Overs",
+  runs: "Runs scored",
+  wickets: "Wickets taken",
+  overs: "Overs bowled",
   goals_regular: "Goals (regulation)",
   goals_penalties: "Goals (penalties)",
+  assists: "Assists",
+};
+
+const SPORT_HEADLINE = {
+  Cricket: "Record runs, wickets & overs",
+  Football: "Record goals, penalties & assists",
+  Basketball: "Record points scored",
+  Tennis: "Record sets won / lost",
+  Badminton: "Record sets won / lost",
+  "Athletics (Track)": "Record finish time",
+  Swimming: "Record finish time",
+  Hockey: "Record goals & penalties",
+  Volleyball: "Record match score",
+  Rugby: "Record match score",
 };
 
 export default function ScoreEntryModal({ tournament, template, onClose, onSaved }) {
@@ -77,9 +91,11 @@ export default function ScoreEntryModal({ tournament, template, onClose, onSaved
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E1D9C6] bg-white shadow-soft" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between border-b border-[#E1D9C6] bg-[#DDEEE9] p-5">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-[#2E7D6B]">Record result</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-[#2E7D6B]" data-testid="score-headline">
+              {SPORT_HEADLINE[tournament.sport] || `Record ${tournament.sport || "match"} result`}
+            </p>
             <h3 className="mt-1 font-display text-2xl leading-none">{tournament.name}</h3>
-            <p className="mt-1 font-mono text-xs uppercase text-[#4B5866]">{template?.label}</p>
+            <p className="mt-1 font-mono text-xs uppercase text-[#4B5866]">{tournament.sport} · {template?.label}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" data-testid="score-close" className="grid h-9 w-9 place-items-center rounded-xl border border-[#E1D9C6] bg-white"><X size={16} /></button>
         </div>

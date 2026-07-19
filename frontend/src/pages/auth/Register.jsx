@@ -187,6 +187,9 @@ export default function Register() {
             <button type="submit" disabled={busy} data-testid="register-submit" className="btn-primary mt-4 w-full">
               {busy ? "Creating account…" : `Create ${role.replace("_", " ")} account`}
             </button>
+            <p className="mt-3 rounded-xl border border-dashed border-[#E1D9C6] bg-[#FAFAF3] px-3 py-2 font-body text-xs leading-relaxed text-[#4B5866]" data-testid="register-coppa-notice">
+              Age verification &amp; parental consent for minors via a proven third-party service (COPPA / GDPR-K) will be integrated when the app is taken live.
+            </p>
           </form>
           <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1 bg-[#E1D9C6]" />

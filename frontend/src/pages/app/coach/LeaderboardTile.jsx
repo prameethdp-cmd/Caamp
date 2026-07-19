@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import AppHeader from "@/components/AppHeader";
-import { ChevronLeft, Medal } from "lucide-react";
+import { ChevronLeft, Medal, Trophy } from "lucide-react";
 
 const SPORTS = ["", "Football", "Basketball", "Tennis", "Cricket", "Athletics (Track)", "Swimming", "Badminton", "Hockey", "Volleyball", "Rugby"];
 const AGE_BANDS = [
@@ -34,6 +34,11 @@ export default function LeaderboardTile() {
     api.get("/leaderboard", { params }).then((r) => setData(r.data)).catch(() => setData(null)).finally(() => setLoading(false));
   }, [scope, sport, ageBand]);
 
+  const statCols = data?.stat_columns || [];
+  const sportBlurb = sport
+    ? `${sport} rankings — matches played, wins${statCols.length ? " and " + statCols.map((c) => c.label.toLowerCase()).join(" / ") : ""}.`
+    : "Pick a sport for real match stats — runs & wickets for Cricket, goals & assists for Football, points for Basketball.";
+
   return (
     <div className="min-h-screen bg-[#F4F0E6] pb-safe text-[#1A2530]">
       <AppHeader subtitle="Leaderboard" />
@@ -42,7 +47,7 @@ export default function LeaderboardTile() {
           <ChevronLeft size={16} /> Dashboard
         </Link>
         <h1 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl">Leaderboard.</h1>
-        <p className="mt-2 font-body text-base text-[#4B5866]">Points come from tournament placements. Minors' names show as first name + last initial for non-coaches.</p>
+        <p className="mt-2 font-body text-base text-[#4B5866]" data-testid="lb-blurb">{sportBlurb} Minors show as first name + last initial for non-coaches.</p>
 
         <div className="mt-6 flex flex-wrap gap-2">
           {SCOPES.map((s) => (
@@ -65,22 +70,56 @@ export default function LeaderboardTile() {
         ) : !data || data.entries.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-[#E1D9C6] p-8 text-center">
             <p className="font-head text-lg">No results yet for that filter.</p>
-            <p className="mt-1 font-body text-sm text-[#4B5866]">Once tournaments record placements, they'll appear here.</p>
+            <p className="mt-1 font-body text-sm text-[#4B5866]">Once tournaments record placements, they&apos;ll appear here.</p>
           </div>
         ) : (
           <div className="mt-6 overflow-hidden rounded-2xl border border-[#E1D9C6] bg-white shadow-soft">
+            <div className="hidden border-b border-[#E1D9C6] bg-[#EFEADF] px-4 py-2 font-mono text-xs uppercase tracking-widest text-[#4B5866] md:grid md:grid-cols-[64px_1fr_repeat(4,minmax(0,80px))] md:gap-3">
+              <span>Rank</span>
+              <span>Athlete</span>
+              <span className="text-right">Played</span>
+              <span className="text-right">Won</span>
+              {statCols[0] && <span className="text-right" data-testid="lb-col-a">{statCols[0].label}</span>}
+              {statCols[1] ? (
+                <span className="text-right" data-testid="lb-col-b">{statCols[1].label}</span>
+              ) : (
+                <span className="text-right">Points</span>
+              )}
+            </div>
             {data.entries.map((e, i) => (
-              <div key={e.athlete_id} className={`flex items-center justify-between gap-3 border-b border-[#E1D9C6] p-4 last:border-b-0 ${i < 3 ? "bg-[#EFEADF]" : ""}`} data-testid={`lb-row-${e.rank}`}>
-                <div className="flex items-center gap-4">
-                  <span className={`grid h-10 w-10 place-items-center rounded-xl font-display text-xl ${i === 0 ? "bg-[#E58A4C] text-white" : i === 1 ? "bg-[#DDEEE9] text-[#2E7D6B]" : i === 2 ? "bg-[#EFEADF] text-[#1A2530]" : "bg-white text-[#4B5866] border border-[#E1D9C6]"}`}>
-                    {e.rank}
-                  </span>
-                  <div>
-                    <p className="font-head text-lg font-bold">{e.name}</p>
-                    <p className="font-mono text-xs uppercase text-[#4B5866]">Athlete</p>
-                  </div>
+              <div
+                key={e.athlete_id}
+                className={`grid grid-cols-[52px_1fr_auto] items-center gap-3 border-b border-[#E1D9C6] p-4 last:border-b-0 md:grid-cols-[64px_1fr_repeat(4,minmax(0,80px))] ${i < 3 ? "bg-[#EFEADF]" : ""}`}
+                data-testid={`lb-row-${e.rank}`}
+              >
+                <span className={`grid h-10 w-10 place-items-center rounded-xl font-display text-xl ${i === 0 ? "bg-[#E58A4C] text-white" : i === 1 ? "bg-[#DDEEE9] text-[#2E7D6B]" : i === 2 ? "bg-[#EFEADF] text-[#1A2530]" : "bg-white text-[#4B5866] border border-[#E1D9C6]"}`}>
+                  {e.rank}
+                </span>
+                <div>
+                  <p className="font-head text-lg font-bold">{e.name}</p>
+                  <p className="font-mono text-xs uppercase text-[#4B5866]">
+                    <span className="md:hidden">
+                      {e.matches_played} played · {e.matches_won} won
+                      {statCols.map((c) => ` · ${c.label} ${e[c.key] ?? 0}`).join("")}
+                    </span>
+                    <span className="hidden md:inline">Athlete</span>
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[#E1D9C6] bg-white px-3 py-2">
+                <div className="hidden text-right font-display text-lg md:block" data-testid={`lb-played-${e.rank}`}>{e.matches_played}</div>
+                <div className="hidden text-right font-display text-lg text-[#2E7D6B] md:block" data-testid={`lb-won-${e.rank}`}>
+                  <Trophy size={12} className="mr-1 inline text-[#E58A4C]" />{e.matches_won}
+                </div>
+                {statCols[0] && (
+                  <div className="hidden text-right font-display text-lg md:block" data-testid={`lb-stat-a-${e.rank}`}>{e[statCols[0].key] ?? 0}</div>
+                )}
+                {statCols[1] ? (
+                  <div className="hidden text-right font-display text-lg md:block" data-testid={`lb-stat-b-${e.rank}`}>{e[statCols[1].key] ?? 0}</div>
+                ) : (
+                  <div className="hidden text-right font-display text-lg md:block">
+                    <Medal size={12} className="mr-1 inline text-[#E58A4C]" />{e.points}
+                  </div>
+                )}
+                <div className="flex items-center gap-2 rounded-xl border border-[#E1D9C6] bg-white px-3 py-2 md:hidden">
                   <Medal size={14} className="text-[#E58A4C]" />
                   <span className="font-display text-xl">{e.points}</span>
                   <span className="font-mono text-xs uppercase text-[#4B5866]">pts</span>

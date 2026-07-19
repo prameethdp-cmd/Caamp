@@ -1,0 +1,36 @@
+{
+  "summary": "CAAMP Wave 5 (Homepage CTA + COPPA notice + Profile edit + Sport-specific leaderboard/tournament scoring) — ALL GREEN. Backend: 13/13 pytest cases pass in /app/backend/tests/test_wave5.py (auth-required PUT /api/user/profile round-trip incl. invalid blood_group=400 / email conflict=400 / invalid DOB=400 / persisted via /api/auth/me; GET /api/leaderboard?sport=Cricket returns stat_columns=[{runs,Runs},{wickets,Wickets}] with matches_played/matches_won ints and ordered by matches_won desc; Football=[{goals,Goals},{assists,Assists}]; Basketball=[{points_scored,Points}] single col; no sport => [{points_scored,Score}]; demo tournaments City Cricket Shield/Winter Football League/Metro Basketball Classic seeded exactly once and idempotent across two backend restarts). Frontend: (P0-1) marketing home hero-cta-secondary reads exactly 'Try Demo' and links to /login where DemoBanner is present; (P0-2) /register shows register-coppa-notice with exact phrase 'Age verification & parental consent for minors via a proven third-party service (COPPA / GDPR-K)'; (P0-3) Settings tile shows settings-profile-card with all six fields plus profile-save — editing city=Bengaluru + blood_group=B+ persists across full reload (auth context refresh works); (P0-4) LeaderboardTile Cricket/Football/Basketball flip stat_columns headers (verified lb-col-a/b DOM text as 'Runs'/'Wickets', 'Goals'/'Assists', 'Points' alone; plus lb-stat-a-1, lb-stat-b-1, lb-played-1, lb-won-1 rendered) with sport-specific blurb reflecting selection; (P0-5) tournament cards show sport-specific record button labels ('Record runs / wickets', 'Record goals', 'Record points') and ScoreEntryModal shows sport-specific score-headline ('Record runs, wickets & overs' for Cricket, 'Record goals, penalties & assists' for Football, 'Record points scored' for Basketball) plus human field labels (Runs scored / Wickets taken / Overs bowled; Goals (regulation) / Goals (penalties) / Assists) — successfully saved a new football result as host coach (Recorded-so-far list updated in modal). Regression: all 13 coach dashboard tiles still present (attendance/teams/fees/tasks/verify/leaderboard/tournaments/roster/assistant/academies/practice-matches/insights/settings). Login/register untouched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LeaderboardTile header labels", "issue": "lb-col-a/b get CSS text-transform:uppercase — Playwright inner_text() returns 'RUNS/WICKETS' etc. Not a bug per se (DOM text is 'Runs'), but tests should compare via .text_content() (case sensitive) or .inner_text().lower(). Documenting so future testers avoid the same pitfall.", "selector": "[data-testid=lb-col-a]", "priority": "INFO"},
+      {"component": "CoachDashboard team-switcher <select>", "issue": "Carry-over from prior iterations — hydration warning: <span> cannot be a child of <option>. Not functional-breaking, still present.", "selector": "[data-testid=team-switcher] option > span", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave5.py",
+    "/app/test_reports/pytest/wave5_results.xml"
+  ],
+  "action_items": [
+    "(LOW carry-over) Remove <span> inside <option> in CoachDashboard team-switcher to clear hydration warning.",
+    "server.py now 2632 lines (was 2449 in W4) — Wave-6 router split still overdue."
+  ],
+  "critical_code_review_comments": [
+    "server.py grew to 2632 lines — profile update + expanded leaderboard added ~180 lines. Router split (auth/profile, tournaments+scoring, leaderboard, verify) is now urgent for maintainability.",
+    "ProfileUpdateIn accepts email via EmailStr but never re-verifies the new email address before persisting — an attacker who steals a session can quietly change their email to hijack the account and reset password via 'forgot' later. Recommend a verification-email step or at minimum flag email_change_pending.",
+    "Leaderboard aggregation does `db.users.find_one({_id:ObjectId(r.athlete_id)})` in a loop over every tournament_result — clear N+1. Batch with $in over unique athlete_ids, or fold results into an aggregation pipeline. Fine at 4-athlete demo, will bite at scale.",
+    "Blood group validation is a hard-coded set of 8 values with all-caps normalisation but the frontend allows an empty string — good. However there is no length cap on city/state (frontend has none either) — trivial DoS via mega-strings. Add Field(max_length=80).",
+    "LeaderboardTile builds the header via `md:grid-cols-[64px_1fr_repeat(4,minmax(0,80px))]` — when statCols has 1 entry (Basketball) the trailing 'Points' column falls back to the medal Points col which uses NO data-testid (see line 118-121 of LeaderboardTile.jsx). Tests expecting a second col-b for single-stat sports would misread. Consider always emitting lb-col-b with 'Points' when only 1 stat_col.",
+    "TournamentsTile fetches roster for every team in a nested for-loop when opening ScoreEntryModal (see ScoreEntryModal.jsx lines 47-56) — O(teams) requests every time the modal opens. Consider caching or exposing a bulk /api/coach/roster endpoint.",
+    "seed_demo_data early-exit was correctly removed and every insert path now guards via `find_one`+conditional insert, but demo_tours.results is upserted every startup (using update_one upsert) — harmless idempotent write, but each startup does ~12 writes on a healthy DB. Acceptable but flag for future cleanup."
+  ],
+  "updated_files": ["/app/backend/tests/test_wave5.py", "/app/test_reports/iteration_7.json"],
+  "success_rate": {"backend": "100% (13/13 wave5 pytest)", "frontend": "100% for P0-1..P0-5 + regression"},
+  "test_credentials": "Coach admin@caamp.app / Admin123! (from /app/memory/test_credentials.md). Also used athlete@caamp.app for regression prev iteration.",
+  "seed_data_creation": "Coach admin@caamp.app profile mutated during testing: blood_group=B+, city=Bengaluru, state=KA, dob=1985-03-15 (from P0-3 flow). One new football result added to 'Winter Football League' via ScoreEntryModal (goals_regular=3, goals_penalties=0, assists=1, placement=4, athlete=Aiden Rivera). Leftover TEST_/UI_/TEST_LB_/TEST_NH_ tournaments from prior iterations still present in DB — not cleaned up because they don't affect the Wave-5 checks.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Wave 5 is fully green. To exercise leaderboard sport filters via Playwright, use .text_content() not .inner_text() — the header labels have CSS text-transform:uppercase which makes inner_text return 'RUNS' instead of 'Runs'. Backend endpoint is PUT /api/user/profile and it accepts nullable dob (send null or '' to skip). ScoreEntryModal auto-picks first athlete from any coach team; wait for /api/teams + /api/teams/{id}/roster to resolve before submitting, or the toast will read 'Pick an athlete'. seed_demo_data now runs on every startup with idempotent guards — verified no dup tournaments after 2 restarts. Coach admin profile now has blood_group=B+/city=Bengaluru/state=KA/dob=1985-03-15 — reset those before writing new profile-related tests if needed."
+}

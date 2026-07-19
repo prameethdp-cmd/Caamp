@@ -173,6 +173,9 @@ def public_user(u: dict) -> dict:
         "is_minor": u.get("is_minor", False),
         "parent_id": u.get("parent_id"),
         "parent_verified": u.get("parent_verified", False),
+        "blood_group": u.get("blood_group"),
+        "city": u.get("city"),
+        "state": u.get("state"),
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
 
@@ -428,10 +431,8 @@ async def seed_demo_data():
     if not coach:
         return
     coach_id = str(coach["_id"])
-    # Already seeded?
-    seeded = await db.teams.find_one({"coach_id": coach_id, "is_demo_seed": True})
-    if seeded:
-        return
+    # (Removed early exit — each seed step below is individually idempotent so new demo
+    # content added in later waves can be back-filled onto existing databases.)
 
     now = datetime.now(timezone.utc)
     team_doc = {
@@ -543,6 +544,74 @@ async def seed_demo_data():
             "host_id": coach_id, "join_code": "TOUR01",
             "created_at": now,
         })
+
+    # Sport-specific demo tournaments (each in a different past week so results feed the leaderboard)
+    demo_tours = [
+        {
+            "name": "City Cricket Shield", "sport": "Cricket",
+            "scoring_template": "wickets_runs",
+            "start_date": now - timedelta(days=21), "location": "Riverside Oval",
+            "join_code": "CRIC01",
+            "results": [
+                {"idx": 0, "score": {"runs": 78, "wickets": 2, "overs": 12}, "placement": 1},
+                {"idx": 1, "score": {"runs": 54, "wickets": 3, "overs": 12}, "placement": 2},
+                {"idx": 2, "score": {"runs": 40, "wickets": 1, "overs": 10}, "placement": 3},
+                {"idx": 3, "score": {"runs": 22, "wickets": 0, "overs": 8},  "placement": 4},
+            ],
+        },
+        {
+            "name": "Winter Football League", "sport": "Football",
+            "scoring_template": "goals_pens",
+            "start_date": now - timedelta(days=14), "location": "Sunset Stadium",
+            "join_code": "FOOT01",
+            "results": [
+                {"idx": 0, "score": {"goals_regular": 3, "goals_penalties": 1, "assists": 2}, "placement": 1},
+                {"idx": 1, "score": {"goals_regular": 2, "goals_penalties": 0, "assists": 3}, "placement": 2},
+                {"idx": 2, "score": {"goals_regular": 1, "goals_penalties": 1, "assists": 1}, "placement": 3},
+                {"idx": 3, "score": {"goals_regular": 0, "goals_penalties": 0, "assists": 2}, "placement": 5},
+            ],
+        },
+        {
+            "name": "Metro Basketball Classic", "sport": "Basketball",
+            "scoring_template": "single_score",
+            "start_date": now - timedelta(days=7), "location": "Downtown Arena",
+            "join_code": "BBAL01",
+            "results": [
+                {"idx": 0, "score": {"score": 24}, "placement": 2},
+                {"idx": 1, "score": {"score": 31}, "placement": 1},
+                {"idx": 2, "score": {"score": 18}, "placement": 3},
+                {"idx": 3, "score": {"score": 12}, "placement": 4},
+            ],
+        },
+    ]
+    for tdef in demo_tours:
+        existing = await db.tournaments.find_one({"host_id": coach_id, "name": tdef["name"]})
+        if existing:
+            tour_oid = existing["_id"]
+        else:
+            tres = await db.tournaments.insert_one({
+                "name": tdef["name"], "sport": tdef["sport"],
+                "scoring_template": tdef["scoring_template"],
+                "start_date": tdef["start_date"], "location": tdef["location"],
+                "host_id": coach_id, "join_code": tdef["join_code"],
+                "created_at": now,
+            })
+            tour_oid = tres.inserted_id
+        tour_id = str(tour_oid)
+        for r in tdef["results"]:
+            if r["idx"] >= len(athlete_ids):
+                continue
+            aid = athlete_ids[r["idx"]]
+            await db.tournament_results.update_one(
+                {"tournament_id": tour_id, "athlete_id": aid},
+                {"$set": {
+                    "tournament_id": tour_id, "athlete_id": aid,
+                    "team_id": team_id, "score": r["score"],
+                    "placement": r["placement"],
+                    "recorded_by": coach_id, "recorded_at": now,
+                }},
+                upsert=True,
+            )
 
     # Parent-child link between demo parent and demo athlete
     parent = await db.users.find_one({"email": "parent@caamp.app"})
@@ -701,6 +770,62 @@ async def google_login(body: GoogleLoginIn):
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return public_user(user)
+
+
+class ProfileUpdateIn(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    dob: Optional[str] = None  # YYYY-MM-DD
+    blood_group: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+
+
+VALID_BLOOD_GROUPS = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
+
+
+@api.put("/user/profile")
+async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current_user)):
+    updates: dict = {}
+    if body.name is not None:
+        n = body.name.strip()
+        if len(n) < 2:
+            raise HTTPException(status_code=400, detail="Name must be at least 2 characters")
+        updates["name"] = n
+    if body.email is not None:
+        new_email = body.email.lower().strip()
+        if new_email != user["email"]:
+            existing = await db.users.find_one({"email": new_email})
+            if existing and str(existing["_id"]) != str(user["_id"]):
+                raise HTTPException(status_code=400, detail="Email already in use by another account")
+            updates["email"] = new_email
+    if body.dob is not None and body.dob != "":
+        try:
+            calc_age(body.dob)  # validates YYYY-MM-DD
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid date of birth (expected YYYY-MM-DD)")
+        updates["dob"] = body.dob
+        # recompute minor flag for athletes
+        if user.get("role") == "athlete":
+            age = calc_age(body.dob)
+            min_age = legal_age_for(user.get("country", "US"))
+            updates["is_minor"] = age < min_age
+    if body.blood_group is not None:
+        bg = body.blood_group.strip().upper()
+        if bg and bg not in VALID_BLOOD_GROUPS:
+            raise HTTPException(status_code=400, detail=f"Invalid blood group. Allowed: {', '.join(sorted(VALID_BLOOD_GROUPS))}")
+        updates["blood_group"] = bg or None
+    if body.city is not None:
+        updates["city"] = body.city.strip() or None
+    if body.state is not None:
+        updates["state"] = body.state.strip() or None
+
+    if not updates:
+        return public_user(user)
+
+    await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
+    refreshed = await db.users.find_one({"_id": user["_id"]})
+    return public_user(refreshed)
 
 
 @api.post("/auth/logout")
@@ -1683,7 +1808,7 @@ SCORING_TEMPLATES = {
     "laps": {"label": "Laps completed", "fields": ["laps"], "sports": ["Motorsport", "Cycling (track)"]},
     "points": {"label": "Points aggregate", "fields": ["points"], "sports": ["Gymnastics", "Diving", "Figure Skating"]},
     "wickets_runs": {"label": "Runs / wickets (cricket)", "fields": ["runs", "wickets", "overs"], "sports": ["Cricket"]},
-    "goals_pens": {"label": "Goals + penalty shootout", "fields": ["goals_regular", "goals_penalties"], "sports": ["Football", "Hockey"]},
+    "goals_pens": {"label": "Goals + penalty shootout", "fields": ["goals_regular", "goals_penalties", "assists"], "sports": ["Football", "Hockey"]},
 }
 
 
@@ -1843,20 +1968,22 @@ async def leaderboard(
     state: Optional[str] = None,
     user: dict = Depends(get_current_user),
 ):
-    """Aggregate tournament placements into leaderboard points.
+    """Aggregate tournament placements into leaderboard points, plus sport-specific stats.
     Points = 10 for 1st, 7 for 2nd, 5 for 3rd, 3 for 4th, 1 for 5-10th."""
     # Find matching tournaments by sport
     tour_filter = {}
     if sport:
         tour_filter["sport"] = sport
     matching_tour_ids = set()
+    tour_by_id: dict = {}
     async for t in db.tournaments.find(tour_filter):
-        matching_tour_ids.add(str(t["_id"]))
+        tid = str(t["_id"])
+        matching_tour_ids.add(tid)
+        tour_by_id[tid] = t
 
     # Collect results
-    scoreboard = {}  # athlete_id -> {"points": int, "name": str, "team_id": str}
+    scoreboard: dict = {}
     async for r in db.tournament_results.find({"tournament_id": {"$in": list(matching_tour_ids)}}):
-        # apply scope filters
         if scope == "team" and team_id and r.get("team_id") != team_id:
             continue
         try:
@@ -1865,7 +1992,6 @@ async def leaderboard(
             continue
         if not u:
             continue
-        # age band
         if age_band and u.get("dob"):
             try:
                 age = calc_age(u["dob"])
@@ -1875,7 +2001,6 @@ async def leaderboard(
                     continue
             except Exception:
                 pass
-        # location scope (rough — matches city/state stored on the user, if present)
         if scope == "city" and city and (u.get("city") or "").lower() != city.lower():
             continue
         if scope == "state" and state and (u.get("state") or "").lower() != state.lower():
@@ -1884,20 +2009,79 @@ async def leaderboard(
         placement = r.get("placement") or 999
         pts = {1: 10, 2: 7, 3: 5, 4: 3}.get(placement, 1 if placement <= 10 else 0)
         aid = str(u["_id"])
-        entry = scoreboard.setdefault(aid, {"points": 0, "name": u.get("name", "Unknown"), "team_id": r.get("team_id"), "is_minor": u.get("is_minor", False)})
+        entry = scoreboard.setdefault(aid, {
+            "points": 0, "name": u.get("name", "Unknown"),
+            "team_id": r.get("team_id"),
+            "is_minor": u.get("is_minor", False),
+            "matches_played": 0, "matches_won": 0,
+            "runs": 0, "wickets": 0,
+            "goals": 0, "assists": 0,
+            "points_scored": 0,
+        })
         entry["points"] += pts
+        entry["matches_played"] += 1
+        if placement == 1:
+            entry["matches_won"] += 1
 
-    # sort
-    ranked = sorted(scoreboard.items(), key=lambda kv: kv[1]["points"], reverse=True)
+        sc = r.get("score") or {}
+        tour = tour_by_id.get(r["tournament_id"])
+        tsport = (tour.get("sport") if tour else "") or ""
+        tmpl = (tour.get("scoring_template") if tour else "") or ""
+
+        # Sport-specific accumulation
+        if tsport == "Cricket" or tmpl == "wickets_runs":
+            entry["runs"] += int(sc.get("runs") or 0)
+            entry["wickets"] += int(sc.get("wickets") or 0)
+        elif tsport == "Football" or tmpl == "goals_pens":
+            entry["goals"] += int(sc.get("goals_regular") or 0) + int(sc.get("goals_penalties") or 0)
+            entry["assists"] += int(sc.get("assists") or 0)
+        elif tsport == "Basketball":
+            entry["points_scored"] += int(sc.get("score") or sc.get("points") or 0)
+        else:
+            # Generic numeric aggregate under points_scored
+            entry["points_scored"] += int(sc.get("score") or sc.get("points") or 0)
+
+    # sort by matches_won, then points
+    ranked = sorted(
+        scoreboard.items(),
+        key=lambda kv: (kv[1]["matches_won"], kv[1]["points"], kv[1]["matches_played"]),
+        reverse=True,
+    )
     is_coach = user.get("role") == "coach"
     out = []
+    # Determine which stat columns to expose based on requested sport
+    if sport == "Cricket":
+        stat_cols = [("runs", "Runs"), ("wickets", "Wickets")]
+    elif sport == "Football":
+        stat_cols = [("goals", "Goals"), ("assists", "Assists")]
+    elif sport == "Basketball":
+        stat_cols = [("points_scored", "Points")]
+    else:
+        stat_cols = [("points_scored", "Score")]
+
     for i, (aid, v) in enumerate(ranked):
         display = v["name"]
         if v.get("is_minor") and not is_coach and " " in display:
             first, last = display.split(" ", 1)
             display = f"{first} {last[0]}."
-        out.append({"rank": i + 1, "athlete_id": aid, "name": display, "points": v["points"], "team_id": v.get("team_id")})
-    return {"scope": scope, "sport": sport, "age_band": age_band, "count": len(out), "entries": out[:100]}
+        row = {
+            "rank": i + 1,
+            "athlete_id": aid,
+            "name": display,
+            "points": v["points"],
+            "team_id": v.get("team_id"),
+            "matches_played": v["matches_played"],
+            "matches_won": v["matches_won"],
+        }
+        for k, _ in stat_cols:
+            row[k] = v.get(k, 0)
+        out.append(row)
+    return {
+        "scope": scope, "sport": sport, "age_band": age_band,
+        "count": len(out),
+        "stat_columns": [{"key": k, "label": lbl} for k, lbl in stat_cols],
+        "entries": out[:100],
+    }
 
 
 # =====================

@@ -94,8 +94,8 @@ export default function Home() {
               <Link to="/register" className="btn-primary" data-testid="hero-cta-primary">
                 Start free — 14-day Pro trial <ArrowRight size={18} />
               </Link>
-              <Link to="/features" className="btn-outline" data-testid="hero-cta-secondary">
-                See the features
+              <Link to="/login" className="btn-outline" data-testid="hero-cta-secondary">
+                Try Demo
               </Link>
             </div>
             <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">

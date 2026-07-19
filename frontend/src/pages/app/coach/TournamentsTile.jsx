@@ -8,6 +8,19 @@ import ScoreEntryModal from "@/pages/app/coach/ScoreEntryModal";
 
 const SPORTS = ["Football", "Basketball", "Tennis", "Cricket", "Athletics (Track)", "Swimming", "Badminton", "Hockey", "Volleyball", "Rugby"];
 
+const RECORD_LABEL = {
+  Cricket: "Record runs / wickets",
+  Football: "Record goals",
+  Basketball: "Record points",
+  Tennis: "Record sets",
+  Badminton: "Record sets",
+  "Athletics (Track)": "Record time",
+  Swimming: "Record time",
+  Hockey: "Record goals",
+  Volleyball: "Record score",
+  Rugby: "Record score",
+};
+
 export default function TournamentsTile() {
   const [params] = useSearchParams();
   const teamId = params.get("team");
@@ -123,7 +136,7 @@ export default function TournamentsTile() {
                   data-testid={`tournament-record-${t.id}`}
                   className="inline-flex items-center gap-2 rounded-full border border-[#2E7D6B] bg-[#2E7D6B] px-3 py-1 font-head text-xs font-bold uppercase text-white"
                 >
-                  Record score
+                  {RECORD_LABEL[t.sport] || "Record result"}
                 </button>
               </div>
             </div>
