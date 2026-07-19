@@ -1,27 +1,23 @@
-# CAAMP — Wave 3 Delivered
+# CAAMP — Wave 4 partial
 
 ## Shipped this iteration
-- **Server-driven push scheduler (APScheduler)** — job scans every 5 min, sends practice reminders (~T-60), tournament alerts (~T-30) to every subscribed device of coaches, team members and tournament participants. Auto-prunes 404/410 subscriptions.
-- **Per-template tournament score entry** — new `ScoreEntryModal` renders template-specific fields (score / sets / time / distance / laps / points / runs+wickets+overs / goals+penalties). Coach opens it from a Record score button on each tournament card; results POST live and refresh the recorded-so-far list. Leaderboard picks them up on next fetch.
-- **Referral program** — `/api/referral/summary` returns each coach's stable 8-char code + link + referred count + credit balance. `POST /api/referral/track` records the invite. CoachDashboard shows `ReferralCard` with Copy link + Web Share (falls back to copy).
-- **Follows / RSVP / verified tournament history** — full athlete-side flow: search athletes, follow/unfollow chips; RSVP Going/Maybe/No for upcoming sessions; add own past tournaments with certificate upload (2 MB, image/PDF), marked "Pending verify" until a coach verifies.
-- **Demo-friendly onboarding** — shared `DemoBanner` component on Login and Register with 4 clickable role cards (coach/athlete/parent/academy) that auto-fill credentials on click. Register page also tells testers how to walk the minor + parental consent flow.
-- **Pre-seeded demo data** — on backend startup: 'Sunset Rovers U16' team with 7 athletes (joining code DEMO01), past session with attendance marks, upcoming session, a task, per-athlete fees, an academy ('Sunset Sports Academy'), a hosted tournament ('Spring Cup 2026'), plus an approved demo parent–athlete link.
-- **Homepage chip** — "Progressive Web App · Global" → "Beta / Demo Version · Live version coming soon" (with terracotta accent dot).
-- **Pricing page** — added a "final subscription build phase" beta notice above the plan cards.
-- **Server-side cert size cap** — Pydantic `max_length=3,000,000` on `certificate_data_url` (~2 MB base64) prevents oversized uploads.
+- **FastAPI lifespan migration** — `@app.on_event` (deprecated) fully replaced by `@asynccontextmanager` lifespan. Backend logs are now clean of deprecation warnings; scheduler + Mongo indexes are all initialised in the same lifespan block; shutdown cleanly closes the Motor client.
+- **Indexed referral codes** — `ref_code` field is now persisted on each coach's user document with a Mongo index. `GET /api/referral/summary` backfills the code on first read; `POST /api/referral/track` uses an O(1) indexed `find_one({ref_code, role:'coach'})`. A one-shot backfill path handles legacy coaches created before the index existed.
+- **Coach-side tournament history verification** — new endpoints `GET /api/coach/history/pending` + `PATCH /api/coach/history/{id}` (approve or decline). Cross-coach 403 enforced. Frontend adds a **new tile** `Verify History` on the CoachDashboard and a full `/app/coach/verify-history` page with per-row approve/decline plus a certificate-preview modal (supports base64 image + PDF data URLs).
+- **AthleteDashboard extracted** — the previously 410-line dashboard is now 288 lines. Three focused subcomponents live at `/app/frontend/src/pages/app/athlete/{UpcomingRSVPCard,FollowsCard,TournamentHistoryCard}.jsx`. Zero behavioural change.
 
-## Deferred (Wave 4)
-- Split `server.py` into per-domain routers (still ~2,350 lines).
-- Coach-side tournament history verification UI (backend `verified` flag exists).
-- Real Paddle checkout when vendor keys are provided.
-- Split AthleteDashboard.jsx into `<UpcomingRSVPCard>`, `<FollowsCard>`, `<TournamentHistoryCard>` for maintainability.
-- Index referral codes on user document (currently O(n) scan on track).
-- Migrate `@app.on_event` → FastAPI `lifespan` context manager.
+Backend `7/7` Wave 4 pytest pass, frontend end-to-end 100% pass, all prior waves regression-clean.
 
-## Test credentials (repeatable, share freely)
+## Explicitly deferred to Wave 5
+- **`server.py` split into per-domain routers** — server.py is now **2,449 lines** across 12 domains (auth, teams, sessions, attendance, tasks, fees, tournaments, leaderboard, insights, community, push, pricing). A clean split needs a dedicated iteration with room to migrate shared dependencies (`db`, `get_current_user`, `require_role`, `VAPID_*`, `_send_push_to_user`, `hash_password`, `PRO_PRICING`) into a `deps.py` module first, then extract each router file. I intentionally skipped it here to keep the other 4 items well-tested rather than shipping a half-finished refactor.
+
+## Known follow-ups (from tester feedback, all non-blocking)
+- `coach_history_pending()` does N+1 lookups (teams → members → users.find_one per athlete). Acceptable at demo scale; convert to a single `$in` aggregation once teams grow.
+- `referral/track` backfill path scans legacy coaches once. One-shot only; not repeated after ref_code is written.
+
+## Test credentials (all repeatable)
 - Coach: admin@caamp.app / Admin123!
 - Athlete: athlete@caamp.app / Athlete123!
 - Parent: parent@caamp.app / Parent123!
 - Academy: academy@caamp.app / Academy123!
-- Extra demo athletes (all Athlete123!): aiden.demo, maya.demo, leo.demo, sofia.demo, noah.demo, emma.demo @caamp.app
+- Extra demo athletes (Athlete123!): aiden.demo, maya.demo, leo.demo, sofia.demo, noah.demo, emma.demo @caamp.app
