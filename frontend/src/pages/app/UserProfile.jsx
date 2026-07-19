@@ -5,6 +5,7 @@ import {
   ChevronLeft, Camera, Save, Lock, Globe2, UserPlus, UserMinus,
   MapPin, Cake, Droplet, Phone, Mail, ShieldCheck, Trophy, Calendar,
   Users as UsersIcon, School, Baby, MailCheck, X as XIcon,
+  Instagram, Facebook, Youtube, Navigation,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -98,6 +99,10 @@ export default function UserProfile() {
         photo_url: profile.photo_url || "",
         cover_url: profile.cover_url || "",
         is_private: !!profile.is_private,
+        instagram_url: profile.instagram_url || "",
+        facebook_url: profile.facebook_url || "",
+        youtube_url: profile.youtube_url || "",
+        maps_url: profile.maps_url || "",
       });
       setVisibility({ ...(profile.visibility || {}) });
     }
@@ -318,6 +323,7 @@ export default function UserProfile() {
                   )}
                 </div>
                 <p className="mt-2 max-w-2xl font-body text-sm text-[#4B5866]" data-testid="profile-bio">{profile.bio || (isMe ? "Add a short bio in edit mode." : "")}</p>
+                <SocialLinks profile={profile} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-14 sm:pt-16">
@@ -357,7 +363,7 @@ export default function UserProfile() {
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {/* LEFT: personal + role details */}
             <div className="space-y-4 md:col-span-2">
-              {editing ? <EditForm form={form} setForm={setForm} visibility={visibility} setVisibility={setVisibility} /> : <DetailsCard profile={profile} followerDisplay={followerDisplay} />}
+              {editing ? <EditForm form={form} setForm={setForm} visibility={visibility} setVisibility={setVisibility} profile={profile} /> : <DetailsCard profile={profile} followerDisplay={followerDisplay} />}
 
               {profile.role === "athlete" && !profile._hide_schedule && schedule && (
                 <ScheduleCard schedule={schedule} />
@@ -376,12 +382,28 @@ export default function UserProfile() {
               )}
             </div>
 
-            {/* RIGHT: visibility toggles (self only, edit mode) OR quick stats */}
+            {/* RIGHT: visibility toggles (self only, edit mode) OR quick stats + privacy status */}
             <div className="space-y-4">
               {editing ? (
                 <VisibilityCard form={form} setForm={setForm} visibility={visibility} setVisibility={setVisibility} />
               ) : (
-                <QuickStatsCard profile={profile} followerDisplay={followerDisplay} schedule={schedule} />
+                <>
+                  {isMe && (
+                    <PrivacyStatusCard
+                      profile={profile}
+                      onEdit={() => setEditing(true)}
+                      onQuickToggle={async () => {
+                        try {
+                          const { data } = await api.put("/user/profile", { is_private: !profile.is_private });
+                          setProfile((p) => ({ ...p, ...data }));
+                          await refresh();
+                          toast.success(data.is_private ? "Profile is now private" : "Profile is now public");
+                        } catch (e) { toast.error("Could not update privacy"); }
+                      }}
+                    />
+                  )}
+                  <QuickStatsCard profile={profile} followerDisplay={followerDisplay} schedule={schedule} />
+                </>
               )}
             </div>
           </div>
@@ -427,8 +449,9 @@ function DetailsCard({ profile, followerDisplay }) {
   );
 }
 
-function EditForm({ form, setForm }) {
+function EditForm({ form, setForm, profile }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const canSetMaps = profile?.role === "coach" || profile?.role === "academy_owner";
   return (
     <div className="rounded-2xl border border-[#E1D9C6] bg-white p-5 shadow-soft" data-testid="profile-edit-form">
       <p className="font-mono text-xs uppercase tracking-widest text-[#4B5866]">Editing</p>
@@ -450,6 +473,52 @@ function EditForm({ form, setForm }) {
         <Field label="City"><input value={form.city || ""} onChange={set("city")} data-testid="profile-city-input" className="input-field mt-1" /></Field>
         <Field label="State / region"><input value={form.state || ""} onChange={set("state")} data-testid="profile-state-input" className="input-field mt-1" /></Field>
       </div>
+
+      <div className="mt-6 border-t border-[#E1D9C6] pt-5">
+        <p className="font-mono text-xs uppercase tracking-widest text-[#4B5866]">Social links</p>
+        <h3 className="mt-1 font-display text-xl">Instagram, Facebook, YouTube</h3>
+        <p className="mt-1 font-body text-xs text-[#4B5866]">Only these three networks are supported. Paste the full profile URL — we&apos;ll validate the domain.</p>
+        <div className="mt-3 grid gap-4 md:grid-cols-3">
+          <Field label="Instagram URL">
+            <div className="mt-1 flex items-center gap-2">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#E1D9C6] bg-white" style={{ color: "#E1306C" }}><Instagram size={16} /></span>
+              <input value={form.instagram_url || ""} onChange={set("instagram_url")} placeholder="https://instagram.com/username" data-testid="profile-instagram-input" className="input-field !flex-1" />
+            </div>
+          </Field>
+          <Field label="Facebook URL">
+            <div className="mt-1 flex items-center gap-2">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#E1D9C6] bg-white" style={{ color: "#1877F2" }}><Facebook size={16} /></span>
+              <input value={form.facebook_url || ""} onChange={set("facebook_url")} placeholder="https://facebook.com/username" data-testid="profile-facebook-input" className="input-field !flex-1" />
+            </div>
+          </Field>
+          <Field label="YouTube URL">
+            <div className="mt-1 flex items-center gap-2">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#E1D9C6] bg-white" style={{ color: "#FF0000" }}><Youtube size={16} /></span>
+              <input value={form.youtube_url || ""} onChange={set("youtube_url")} placeholder="https://youtube.com/@channel" data-testid="profile-youtube-input" className="input-field !flex-1" />
+            </div>
+          </Field>
+        </div>
+      </div>
+
+      {canSetMaps && (
+        <div className="mt-6 border-t border-[#E1D9C6] pt-5">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#4B5866]">Location</p>
+          <h3 className="mt-1 font-display text-xl">Google Maps link for directions</h3>
+          <p className="mt-1 font-body text-xs text-[#4B5866]">
+            Paste a Google Maps link (google.com/maps/..., maps.app.goo.gl/... or goo.gl/maps/...). Any user viewing your profile will see a <span className="font-bold">Get directions</span> button that opens Google Maps directly.
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#E1D9C6] bg-[#DDEEE9] text-[#2E7D6B]"><Navigation size={16} /></span>
+            <input
+              value={form.maps_url || ""}
+              onChange={set("maps_url")}
+              placeholder="https://maps.app.goo.gl/..."
+              data-testid="profile-maps-input"
+              className="input-field !flex-1"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -522,6 +591,45 @@ function QuickStatsCard({ profile, followerDisplay, schedule }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function PrivacyStatusCard({ profile, onEdit, onQuickToggle }) {
+  const isPrivate = !!profile.is_private;
+  return (
+    <div className="rounded-2xl border border-[#E1D9C6] bg-white p-5 shadow-soft" data-testid="profile-privacy-status">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-widest text-[#4B5866]">Privacy</p>
+          <h3 className="mt-1 flex items-center gap-2 font-display text-2xl">
+            {isPrivate ? <Lock size={18} /> : <Globe2 size={18} />}
+            {isPrivate ? "Private" : "Public"}
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={onQuickToggle}
+          data-testid="profile-privacy-quick-toggle"
+          className={isPrivate ? "btn-outline text-xs" : "btn-primary text-xs"}
+          title="Toggle public/private in one tap"
+        >
+          {isPrivate ? "Make public" : "Make private"}
+        </button>
+      </div>
+      <p className="mt-3 font-body text-xs text-[#4B5866]">
+        {isPrivate
+          ? "Only you and coaches who manage you can see your bio, DOB, blood group, followers and schedule. Others see just your name and avatar."
+          : "Anyone can find and view your profile. Open the editor to fine-tune what each field reveals."}
+      </p>
+      <button
+        type="button"
+        onClick={onEdit}
+        data-testid="profile-privacy-open-editor"
+        className="mt-3 inline-flex items-center gap-1 font-head text-xs font-bold uppercase text-[#2E7D6B]"
+      >
+        Open privacy settings →
+      </button>
     </div>
   );
 }
@@ -677,3 +785,44 @@ function Field({ label, children }) {
     </label>
   );
 }
+
+function SocialLinks({ profile }) {
+  const items = [
+    profile.instagram_url && { icon: Instagram, url: profile.instagram_url, key: "instagram", label: "Instagram", color: "#E1306C" },
+    profile.facebook_url && { icon: Facebook, url: profile.facebook_url, key: "facebook", label: "Facebook", color: "#1877F2" },
+    profile.youtube_url && { icon: Youtube, url: profile.youtube_url, key: "youtube", label: "YouTube", color: "#FF0000" },
+  ].filter(Boolean);
+  const hasDirections = !!profile.maps_url && (profile.role === "coach" || profile.role === "academy_owner");
+  if (items.length === 0 && !hasDirections) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="profile-social-strip">
+      {items.map((it) => (
+        <a
+          key={it.key}
+          href={it.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid={`profile-social-${it.key}`}
+          aria-label={it.label}
+          title={it.label}
+          className="grid h-9 w-9 place-items-center rounded-full border border-[#E1D9C6] bg-white shadow-soft transition hover:scale-110"
+          style={{ color: it.color }}
+        >
+          <it.icon size={16} />
+        </a>
+      ))}
+      {hasDirections && (
+        <a
+          href={profile.maps_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="profile-get-directions"
+          className="inline-flex items-center gap-2 rounded-full border border-[#2E7D6B] bg-[#DDEEE9] px-4 py-2 font-head text-xs font-bold uppercase text-[#2E7D6B] shadow-soft transition hover:scale-105"
+        >
+          <Navigation size={14} /> Get directions
+        </a>
+      )}
+    </div>
+  );
+}
+

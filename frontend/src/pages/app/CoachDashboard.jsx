@@ -6,6 +6,7 @@ import AppHeader from "@/components/AppHeader";
 import InstallPrompt from "@/components/InstallPrompt";
 import InfoTip from "@/components/InfoTip";
 import ReferralCard from "@/components/ReferralCard";
+import ThemeToggle from "@/components/ThemeToggle";
 import { toast } from "sonner";
 import {
   Users,
@@ -66,8 +67,16 @@ export default function CoachDashboard() {
       <InstallPrompt />
 
       <div className="container-app py-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="font-display text-4xl leading-none sm:text-6xl">HEY, {(user?.name || "").toUpperCase().split(" ")[0]}.</h1>
+            <p className="mt-2 font-body text-base text-black/70">Run your team like clockwork.</p>
+          </div>
+          <ThemeToggle />
+        </div>
+
         {/* Team switcher */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <div className="flex-1">
             <p className="font-mono text-xs uppercase tracking-widest text-black/60">Active team</p>
             {teams.length > 0 ? (

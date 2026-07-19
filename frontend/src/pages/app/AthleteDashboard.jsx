@@ -9,6 +9,7 @@ import { Flame, ListChecks, Users, Trophy, Baby, Check, X } from "lucide-react";
 import UpcomingRSVPCard from "@/pages/app/athlete/UpcomingRSVPCard";
 import FollowsCard from "@/pages/app/athlete/FollowsCard";
 import TournamentHistoryCard from "@/pages/app/athlete/TournamentHistoryCard";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function AthleteDashboard() {
   const { user } = useAuth();
@@ -130,8 +131,13 @@ export default function AthleteDashboard() {
       <AppHeader subtitle={`Athlete · ${user?.name?.split(" ")[0] || ""}`} />
       <InstallPrompt />
       <div className="container-app py-6">
-        <h1 className="font-display text-4xl leading-none sm:text-6xl">HEY, {(user?.name || "").toUpperCase().split(" ")[0]}.</h1>
-        <p className="mt-2 font-body text-base text-black/70">Everything on this screen is free — forever.</p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="font-display text-4xl leading-none sm:text-6xl">HEY, {(user?.name || "").toUpperCase().split(" ")[0]}.</h1>
+            <p className="mt-2 font-body text-base text-black/70">Everything on this screen is free — forever.</p>
+          </div>
+          <ThemeToggle />
+        </div>
 
         {/* Stats */}
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">

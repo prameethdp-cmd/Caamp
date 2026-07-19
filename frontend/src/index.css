@@ -48,6 +48,83 @@
     --radius: 0.875rem;
 }
 
+/* Dark mode — swap the CSS variables. All UI built on `bg-white`, `bg-[#F4F0E6]`
+   and cousins gets re-mapped via targeted overrides below. */
+html.dark {
+    --bg: #0F1620;
+    --surface: #1A2530;
+    --surface-2: #22303C;
+    --ink: #E7EEF2;
+    --ink-2: #B0BAC4;
+    --line: #2C3946;
+    --line-soft: #364554;
+    --brand-soft: #113A33;
+
+    /* shadcn tokens flipped */
+    --background: 212 34% 9%;
+    --foreground: 42 41% 93%;
+    --card: 212 30% 14%;
+    --card-foreground: 42 41% 93%;
+    --popover: 212 30% 14%;
+    --popover-foreground: 42 41% 93%;
+    --primary: 168 45% 45%;
+    --primary-foreground: 212 30% 8%;
+    --secondary: 212 25% 22%;
+    --secondary-foreground: 42 41% 93%;
+    --muted: 212 25% 22%;
+    --muted-foreground: 42 20% 70%;
+    --border: 212 25% 22%;
+    --input: 212 25% 22%;
+}
+
+/* Dark-mode Tailwind arbitrary-color overrides. These target every hard-coded
+   surface/text color that the UI relies on so we don't need to refactor 30+ files. */
+html.dark .bg-white { background-color: #1A2530 !important; }
+html.dark .bg-\[\#F4F0E6\] { background-color: #0F1620 !important; }
+html.dark .bg-\[\#FAFAF3\] { background-color: #22303C !important; }
+html.dark .bg-\[\#EFEADF\] { background-color: #22303C !important; }
+html.dark .bg-\[\#FDF3EA\] { background-color: #3A2418 !important; }
+html.dark .bg-\[\#FDECDC\] { background-color: #45210B !important; }
+html.dark .bg-\[\#DDEEE9\] { background-color: #113A33 !important; }
+html.dark .bg-\[\#E1D9C6\] { background-color: #364554 !important; }
+
+html.dark .border-\[\#E1D9C6\] { border-color: #2C3946 !important; }
+html.dark .border-\[\#EBE4D3\] { border-color: #2C3946 !important; }
+
+html.dark .text-\[\#1A2530\] { color: #E7EEF2 !important; }
+html.dark .text-\[\#4B5866\] { color: #B0BAC4 !important; }
+html.dark .text-black { color: #E7EEF2 !important; }
+html.dark .text-black\/60 { color: rgba(231, 238, 242, 0.65) !important; }
+html.dark .text-black\/70 { color: rgba(231, 238, 242, 0.75) !important; }
+
+/* Brand accents stay legible on the dark surface */
+html.dark .bg-\[\#2E7D6B\] { background-color: #34A08A !important; }
+html.dark .text-\[\#2E7D6B\] { color: #6CD1B9 !important; }
+html.dark .border-\[\#2E7D6B\] { border-color: #34A08A !important; }
+html.dark .bg-\[\#E58A4C\] { background-color: #F1A063 !important; }
+html.dark .text-\[\#E58A4C\] { color: #F1A063 !important; }
+html.dark .border-\[\#E58A4C\] { border-color: #F1A063 !important; }
+html.dark .bg-\[\#1A2530\] { background-color: #0F1620 !important; }
+
+/* Inputs stay visible */
+html.dark input,
+html.dark textarea,
+html.dark select {
+    background-color: #22303C !important;
+    color: #E7EEF2 !important;
+    border-color: #2C3946 !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: rgba(176, 186, 196, 0.7) !important; }
+
+/* Sonner toasts in dark mode */
+html.dark [data-sonner-toaster] [data-sonner-toast] {
+    background-color: #22303C !important;
+    color: #E7EEF2 !important;
+    border-color: #2C3946 !important;
+}
+
+
 * {
     border-color: var(--line);
     -webkit-tap-highlight-color: transparent;

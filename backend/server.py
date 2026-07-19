@@ -183,6 +183,10 @@ def public_user(u: dict) -> dict:
         "is_private": u.get("is_private", False),
         "visibility": u.get("visibility") or DEFAULT_VISIBILITY.copy(),
         "pending_email": u.get("pending_email"),
+        "instagram_url": u.get("instagram_url"),
+        "facebook_url": u.get("facebook_url"),
+        "youtube_url": u.get("youtube_url"),
+        "maps_url": u.get("maps_url"),
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
 
@@ -800,14 +804,64 @@ class ProfileUpdateIn(BaseModel):
     state: Optional[str] = Field(default=None, max_length=80)
     bio: Optional[str] = Field(default=None, max_length=500)
     phone: Optional[str] = Field(default=None, max_length=40)
-    photo_url: Optional[str] = Field(default=None, max_length=2_500_000)  # ~1.8MB base64
-    cover_url: Optional[str] = Field(default=None, max_length=3_500_000)  # ~2.5MB base64
+    photo_url: Optional[str] = Field(default=None, max_length=2_500_000)
+    cover_url: Optional[str] = Field(default=None, max_length=3_500_000)
     is_private: Optional[bool] = None
     visibility: Optional[dict] = None
+    instagram_url: Optional[str] = Field(default=None, max_length=300)
+    facebook_url: Optional[str] = Field(default=None, max_length=300)
+    youtube_url: Optional[str] = Field(default=None, max_length=300)
+    maps_url: Optional[str] = Field(default=None, max_length=800)
 
 
 VALID_BLOOD_GROUPS = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
 VISIBILITY_KEYS = {"bio", "dob", "blood_group", "city_state", "followers", "schedule", "history", "contact"}
+
+SOCIAL_DOMAINS = {
+    "instagram_url": ("instagram.com", "www.instagram.com"),
+    "facebook_url": ("facebook.com", "www.facebook.com", "fb.com", "www.fb.com", "m.facebook.com"),
+    "youtube_url": ("youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"),
+}
+MAPS_DOMAINS = ("google.com", "www.google.com", "maps.google.com", "maps.app.goo.gl", "goo.gl")
+
+
+def _validate_social_url(field: str, val: str) -> str:
+    """Return the trimmed URL if it belongs to the allowed domain, else 400."""
+    from urllib.parse import urlparse
+    v = val.strip()
+    if not v:
+        return ""
+    if not v.startswith("http://") and not v.startswith("https://"):
+        v = "https://" + v
+    try:
+        host = (urlparse(v).netloc or "").lower()
+    except Exception:
+        host = ""
+    allowed = SOCIAL_DOMAINS.get(field, ())
+    if host not in allowed:
+        raise HTTPException(status_code=400, detail=f"{field} must be a link on {', '.join(allowed)}")
+    return v
+
+
+def _validate_maps_url(val: str) -> str:
+    from urllib.parse import urlparse
+    v = val.strip()
+    if not v:
+        return ""
+    if not v.startswith("http://") and not v.startswith("https://"):
+        v = "https://" + v
+    try:
+        parsed = urlparse(v)
+        host = (parsed.netloc or "").lower()
+        path = parsed.path or ""
+    except Exception:
+        host, path = "", ""
+    if host not in MAPS_DOMAINS:
+        raise HTTPException(status_code=400, detail="Directions link must be a Google Maps URL (google.com/maps, maps.app.goo.gl or goo.gl/maps)")
+    # For google.com root, require /maps path prefix
+    if host in ("google.com", "www.google.com", "maps.google.com") and not path.startswith("/maps"):
+        raise HTTPException(status_code=400, detail="Directions link must be a Google Maps URL (google.com/maps/...)")
+    return v
 
 
 @api.put("/user/profile")
@@ -883,6 +937,14 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
             if k in VISIBILITY_KEYS:
                 merged[k] = bool(v)
         updates["visibility"] = merged
+    for social_field in ("instagram_url", "facebook_url", "youtube_url"):
+        val = getattr(body, social_field)
+        if val is not None:
+            updates[social_field] = _validate_social_url(social_field, val) or None
+    if body.maps_url is not None:
+        if user.get("role") not in ("coach", "academy_owner"):
+            raise HTTPException(status_code=403, detail="Only coaches or academy owners can set a directions link")
+        updates["maps_url"] = _validate_maps_url(body.maps_url) or None
 
     if not updates and not email_change_pending:
         return public_user(user)

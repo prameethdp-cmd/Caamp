@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import RequireAuth from "@/components/RequireAuth";
 import Home from "@/pages/marketing/Home";
 import Features from "@/pages/marketing/Features";
@@ -32,6 +33,7 @@ function App() {
   return (
     <div className="App">
       <BrowserRouter>
+        <ThemeProvider>
         <AuthProvider>
           <Toaster
             position="top-center"
@@ -69,6 +71,7 @@ function App() {
           </Routes>
           <GlobalSearchFAB />
         </AuthProvider>
+        </ThemeProvider>
       </BrowserRouter>
     </div>
   );
