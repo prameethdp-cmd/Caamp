@@ -942,9 +942,14 @@ async def update_profile(body: ProfileUpdateIn, user: dict = Depends(get_current
         if val is not None:
             updates[social_field] = _validate_social_url(social_field, val) or None
     if body.maps_url is not None:
-        if user.get("role") not in ("coach", "academy_owner"):
-            raise HTTPException(status_code=403, detail="Only coaches or academy owners can set a directions link")
-        updates["maps_url"] = _validate_maps_url(body.maps_url) or None
+        val = body.maps_url.strip()
+        if val:
+            if user.get("role") not in ("coach", "academy_owner"):
+                raise HTTPException(status_code=403, detail="Only coaches or academy owners can set a directions link")
+            updates["maps_url"] = _validate_maps_url(val) or None
+        else:
+            # Empty string clears the field for everyone (no role gate).
+            updates["maps_url"] = None
 
     if not updates and not email_change_pending:
         return public_user(user)

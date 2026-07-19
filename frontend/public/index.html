@@ -35,6 +35,18 @@
         </script>
         <title>CAAMP — Sports Team OS for coaches, athletes, parents & academies</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
+        <script>
+          // FOUC guard — pre-apply the saved theme before React hydrates.
+          (function(){
+            try {
+              var t = localStorage.getItem("caamp_theme");
+              if (!t) {
+                t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+              }
+              if (t === "dark") document.documentElement.classList.add("dark");
+            } catch (e) { /* ignore */ }
+          })();
+        </script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
     <body>

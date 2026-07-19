@@ -1,5 +1,12 @@
 # CAAMP — Wave 6 shipped (Feb 2026)
 
+## What just shipped (Wave 7 — Feb 2026)
+- **Athlete privacy discoverability** — persistent `PrivacyStatusCard` on own profile (view mode, sidebar) with a one-tap `Make private / Make public` toggle plus a shortcut into the full 8-toggle editor. Answers "where is the setting?" without hunting through edit mode.
+- **Social links** — new fields `instagram_url`, `facebook_url`, `youtube_url` on the user model with strict domain validation (only instagram.com / facebook.com / fb.com / youtube.com / youtu.be allowed; auto-prefixes `https://`; other domains → 400). Colored icons render on every profile hero via `SocialLinks`; anchors use `target=_blank rel="noopener noreferrer"`.
+- **Get directions** — new `maps_url` field on the user model, gated to `coach` and `academy_owner` roles. Domain-locked to Google Maps: `google.com/maps`, `maps.google.com/maps`, `maps.app.goo.gl` and `goo.gl` only. Any user viewing a coach/academy profile with a link set sees a `Get directions` chip that opens Google Maps in a new tab. Empty string clears the field for anyone (no role gate on clear).
+- **Day / Night mode** — new `ThemeContext` (localStorage `caamp_theme` + `prefers-color-scheme` fallback), `ThemeToggle` sun/moon pill visible in the top-right of every dashboard's greeting row (Coach, Athlete, Parent, Academy). Dark palette applied via CSS variable swap + Tailwind arbitrary-color overrides in `index.css`, plus a FOUC pre-hydration script in `public/index.html` so the first paint doesn't flash light.
+- **Bug fix** — Wave 7 testing exposed a critical 403 for athletes/parents whenever they saved their profile because the frontend always sent `maps_url:""` and the backend role-gate tripped on the empty string. Fixed backend to only enforce the role gate when a non-empty value is supplied; empty string clears the field for everyone.
+
 ## What just shipped (Wave 6.1 — Email re-verification)
 - `PUT /api/user/profile` no longer changes email inline. Any new email is stashed in `pending_email` + `pending_email_code` (6-digit) + `pending_email_expires_at` (+15 min TTL). Response contains `email_change_pending: {pending_email, code, expires_at, demo_mode:true}` so the UI can display it.
 - New endpoints: `POST /api/user/email-change/request` (issue a fresh code), `POST /api/user/email-change/verify` (swap email atomically after collision recheck), `POST /api/user/email-change/cancel` (clear pending).
