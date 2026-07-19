@@ -187,6 +187,7 @@ def public_user(u: dict) -> dict:
         "facebook_url": u.get("facebook_url"),
         "youtube_url": u.get("youtube_url"),
         "maps_url": u.get("maps_url"),
+        "subscription": _serialize_subscription(u.get("subscription")) if u.get("subscription") else None,
         "created_at": u.get("created_at").isoformat() if isinstance(u.get("created_at"), datetime) else u.get("created_at"),
     }
 
@@ -1070,6 +1071,8 @@ def _redact_profile(target: dict, viewer: dict, is_owner: bool, is_coach_of_targ
     base = public_user(target)
     if is_owner:
         return base  # owner always sees everything
+    # subscription is private billing info — never leak to strangers or coaches
+    base.pop("subscription", None)
 
     vis = base.get("visibility") or DEFAULT_VISIBILITY.copy()
     is_private = base.get("is_private", False)
@@ -1809,6 +1812,177 @@ async def get_pricing(country: str = "US", athletes: int = BASE_ATHLETES_INCLUDE
 @api.get("/pricing/countries")
 async def pricing_countries():
     return [{"code": k, "currency": v["currency"], "symbol": v["symbol"]} for k, v in PRO_PRICING.items()]
+
+
+# =====================
+# Subscription (Paddle placeholder — persists user's chosen plan for demo/UI)
+# =====================
+
+PARENT_PRO_PRICING = {
+    "US": {"currency": "USD", "symbol": "$", "price": 4.99, "tax_label": "sales tax"},
+    "CA": {"currency": "CAD", "symbol": "C$", "price": 5.99, "tax_label": "GST/HST"},
+    "GB": {"currency": "GBP", "symbol": "£", "price": 3.99, "tax_label": "VAT"},
+    "EU": {"currency": "EUR", "symbol": "€", "price": 4.49, "tax_label": "VAT"},
+    "AU": {"currency": "AUD", "symbol": "A$", "price": 6.99, "tax_label": "GST"},
+    "NZ": {"currency": "NZD", "symbol": "NZ$", "price": 7.49, "tax_label": "GST"},
+    "IN": {"currency": "INR", "symbol": "₹", "price": 199, "tax_label": "GST"},
+    "SG": {"currency": "SGD", "symbol": "S$", "price": 6.99, "tax_label": "GST"},
+    "AE": {"currency": "AED", "symbol": "د.إ", "price": 19, "tax_label": "VAT"},
+    "JP": {"currency": "JPY", "symbol": "¥", "price": 690, "tax_label": "tax"},
+    "BR": {"currency": "BRL", "symbol": "R$", "price": 19.9, "tax_label": "taxes"},
+    "MX": {"currency": "MXN", "symbol": "MX$", "price": 99, "tax_label": "VAT"},
+    "ZA": {"currency": "ZAR", "symbol": "R", "price": 79, "tax_label": "VAT"},
+}
+
+
+def compute_parent_pro_price(country: str):
+    key = _country_key(country)
+    p = PARENT_PRO_PRICING.get(key, PARENT_PRO_PRICING["US"])
+    return {
+        "country": key,
+        "currency": p["currency"],
+        "symbol": p["symbol"],
+        "price": p["price"],
+        "tax_note": f"+ {p['tax_label']} handled by Paddle at checkout",
+        "trial_days": TRIAL_DAYS,
+    }
+
+
+def _serialize_subscription(sub: Optional[dict]) -> Optional[dict]:
+    if not sub:
+        return None
+    out = dict(sub)
+    for k in ("started_at", "renews_at", "cancelled_at", "trial_ends_at"):
+        if isinstance(out.get(k), datetime):
+            out[k] = out[k].isoformat()
+    return out
+
+
+class SubscribeIn(BaseModel):
+    plan: str = Field(pattern="^(free|pro|parent_pro)$")
+    athletes_purchased: Optional[int] = Field(default=None, ge=0, le=10000)
+    country: Optional[str] = None
+
+
+class ChangeAthletesIn(BaseModel):
+    athletes_purchased: int = Field(ge=BASE_ATHLETES_INCLUDED, le=10000)
+
+
+@api.get("/subscription")
+async def get_subscription(user: dict = Depends(get_current_user)):
+    role = user.get("role")
+    country = user.get("country", "US")
+    sub = _serialize_subscription(user.get("subscription"))
+    if not sub:
+        if role == "coach":
+            sub = {
+                "plan": "free", "status": "active",
+                "athletes_purchased": FREE_ATHLETES,
+                "country": country,
+            }
+        elif role == "parent":
+            sub = {"plan": "free", "status": "active", "country": country}
+        else:
+            sub = {"plan": "free", "status": "active", "country": country}
+    catalog = {
+        "coach_free": {
+            "plan": "free", "label": "Coach · Free",
+            "athletes_included": FREE_ATHLETES, "price": 0,
+            "currency": PRO_PRICING[_country_key(country)]["currency"],
+            "symbol": PRO_PRICING[_country_key(country)]["symbol"],
+            "features": [
+                "Up to 5 athletes across all your teams",
+                "Attendance, roster, tasks, fees, notifications",
+                "One tournament host per season",
+            ],
+        },
+        "coach_pro": {
+            "plan": "pro", "label": "Coach · Pro",
+            **compute_pro_price(country, sub.get("athletes_purchased") or BASE_ATHLETES_INCLUDED),
+            "features": [
+                "Unlimited teams",
+                "Custom scoring templates & sport-specific tournaments",
+                "Insights, leaderboards, verify history",
+                "Priority support",
+            ],
+        },
+        "parent_free": {
+            "plan": "free", "label": "Parent · Free",
+            "price": 0, "currency": "USD", "symbol": "$",
+            "features": [
+                "Link one child",
+                "See their upcoming practice & tournaments",
+                "Basic attendance summaries",
+            ],
+        },
+        "parent_pro": {
+            "plan": "parent_pro", "label": "Parent · Pro",
+            **compute_parent_pro_price(country),
+            "features": [
+                "Link unlimited children",
+                "Cross-child schedule + fee dashboard",
+                "Sport-specific progress insights",
+                "Priority push alerts",
+            ],
+        },
+    }
+    return {"current": sub, "role": role, "catalog": catalog}
+
+
+@api.post("/subscription/subscribe")
+async def start_subscription(body: SubscribeIn, user: dict = Depends(get_current_user)):
+    now = datetime.now(timezone.utc)
+    role = user.get("role")
+    country = _country_key(body.country or user.get("country", "US"))
+    if body.plan == "pro" and role != "coach":
+        raise HTTPException(status_code=400, detail="Pro coach plan is only for coach accounts")
+    if body.plan == "parent_pro" and role != "parent":
+        raise HTTPException(status_code=400, detail="Parent Pro plan is only for parent accounts")
+
+    sub: dict = {"plan": body.plan, "country": country, "status": "trialing" if body.plan != "free" else "active"}
+    if body.plan == "pro":
+        athletes = max(BASE_ATHLETES_INCLUDED, int(body.athletes_purchased or BASE_ATHLETES_INCLUDED))
+        sub["athletes_purchased"] = athletes
+        sub["started_at"] = now
+        sub["trial_ends_at"] = now + timedelta(days=TRIAL_DAYS)
+        sub["renews_at"] = now + timedelta(days=TRIAL_DAYS + 30)
+    elif body.plan == "parent_pro":
+        sub["started_at"] = now
+        sub["trial_ends_at"] = now + timedelta(days=TRIAL_DAYS)
+        sub["renews_at"] = now + timedelta(days=TRIAL_DAYS + 30)
+    elif body.plan == "free":
+        sub["started_at"] = now
+        if role == "coach":
+            sub["athletes_purchased"] = FREE_ATHLETES
+
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"subscription": sub}})
+    return _serialize_subscription(sub)
+
+
+@api.post("/subscription/change-athletes")
+async def change_athletes(body: ChangeAthletesIn, user: dict = Depends(get_current_user)):
+    if user.get("role") != "coach":
+        raise HTTPException(status_code=403, detail="Only coach accounts can change athlete capacity")
+    sub = user.get("subscription") or {}
+    if sub.get("plan") != "pro":
+        raise HTTPException(status_code=400, detail="Upgrade to Coach Pro first to change athlete capacity")
+    sub["athletes_purchased"] = int(body.athletes_purchased)
+    sub["last_capacity_change_at"] = datetime.now(timezone.utc)
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"subscription": sub}})
+    return _serialize_subscription(sub)
+
+
+@api.post("/subscription/cancel")
+async def cancel_subscription(user: dict = Depends(get_current_user)):
+    sub = user.get("subscription") or {}
+    if not sub or sub.get("plan") == "free":
+        raise HTTPException(status_code=400, detail="No paid subscription to cancel")
+    now = datetime.now(timezone.utc)
+    sub["status"] = "cancelled"
+    sub["cancelled_at"] = now
+    # keep access until renews_at (already stored)
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"subscription": sub}})
+    return _serialize_subscription(sub)
 
 
 # =====================

@@ -10,6 +10,7 @@ import {
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import AppHeader from "@/components/AppHeader";
+import SubscriptionCard from "@/components/SubscriptionCard";
 
 const BLOOD_GROUPS = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const MAX_AVATAR_BYTES = 1_800_000;
@@ -373,6 +374,9 @@ export default function UserProfile() {
               )}
               {profile.role === "coach" && (
                 <CoachExtrasCard profile={profile} />
+              )}
+              {isMe && (profile.role === "coach" || profile.role === "parent") && !editing && (
+                <SubscriptionCard role={profile.role} />
               )}
               {profile.role === "academy_owner" && (
                 <AcademyExtrasCard profile={profile} />

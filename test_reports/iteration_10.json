@@ -1,0 +1,50 @@
+{
+  "summary": "CAAMP Wave 8 — subscription self-service on coach & parent profiles + marketing rewrite. Backend: 16/16 pytest cases pass in /app/backend/tests/test_wave8.py (GET /subscription defaults for coach/parent, coach subscribe to Pro with 60 athletes → trialing/~14d trial, parent→coach-pro 400, parent subscribe parent_pro 200, coach→parent_pro 400, change-athletes 60→40 success with last_capacity_change_at, coach-on-free change-athletes 400, athletes_purchased=10 → 422 pydantic, parent change-athletes 403, cancel paid → cancelled+cancelled_at set + renews_at retained, cancelled sub still visible via GET, cancel-free 400, /auth/me exposes subscription for owner while GET /users/{coach_id} strips subscription for stranger). Frontend Playwright: (1) COACH admin@caamp.app /app/profile — subscription-card visible, current-plan 'Coach · Free' → click choose-plan → picker with plan-free + plan-pro → click plan-pro-select → refreshes to 'Coach · Pro' with trial-badge, capacity-card appears, slider to 60 → price-preview '$224.64' → apply 'Upgrade capacity' button → athletes-count=60, slider to 40 → button flips to 'Downgrade capacity' → apply → 40, cancel → cancelled-badge + reactivate button, reactivate → trial-badge back. (2) PARENT parent@caamp.app — subscription-card visible, capacity-card NOT rendered (0 count), plan picker shows plan-free + plan-pro (parent-scoped labels 'Parent · Free' / 'Parent · Pro') → clicking plan-pro-select posts parent_pro plan → trial-badge shows, cancel → cancelled-badge+reactivate. (3) ATHLETE own /app/profile subscription-card count=0; ATHLETE viewing /app/u/{coach.id} subscription-card count=0 (redaction confirmed). (4) ACADEMY own /app/profile subscription-card count=0. Marketing: Home / has correct SEO (title contains 'CAAMP — Sports Team OS', desc mentions 'installable PWA' + 'cricket'+'football'+'basketball', keywords tag present, canonical=/, twitter:card=summary_large_image, og:type=website, JSON-LD #app-jsonld includes SoftwareApplication). All 15 feature-card-0..14 present. Sports section #sports rendered with 10 cards. Features / has JSON-LD updating on nav (validated), all 4 role sections (#role-coach/athlete/parent/academy), 10 sport-detail cards, 10 cross-feature cards, features-cta-register + features-cta-demo present. 'Try Demo' hero CTA still present (regression).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home / and /features sport-cards", "issues": ["data-testid slugification uses raw string.replace(/[^a-z0-9]/g,'-') producing testids like 'sport-card-football---soccer' (three hyphens for '/ ') and 'sport-card-athletics--track---field-'. Problem statement expected 'sport-card-football-soccer' / 'sport-detail-football-soccer' etc. — inconsistency between spec and impl. Recommend collapsing consecutive hyphens and trimming trailing/leading hyphens to produce clean testids. Also 'table-tennis' from problem statement is NOT in the sports list at all (sports are: cricket, football/soccer, basketball, athletics(track&field), swimming, tennis, badminton, hockey(field/ice), volleyball, rugby). Verify with product owner which set is canonical."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave8.py",
+    "/app/test_reports/pytest/wave8_results.xml"
+  ],
+  "action_items": [
+    "(LOW) Normalize sport-card / sport-detail data-testid slugs — collapse multiple hyphens and trim edge hyphens. Current: 'sport-card-football---soccer', 'sport-card-athletics--track---field-', 'sport-card-hockey--field---ice-'. Expected (per problem statement): 'sport-card-football-soccer'. Same for sport-detail-* on /features.",
+    "(LOW) Problem statement mentions 'sport-detail-table-tennis' but table tennis is not in the 10-sport list — either add it (making 11 sports) or update spec.",
+    "(LOW) /pricing does NOT emit a meta[name=keywords] tag (Home & Features do). If SEO parity is desired, add keywords to Pricing via useSEO.",
+    "(LOW carry-over from iter 9) server.py 3264 lines, UserProfile.jsx growing — split route/component modules.",
+    "(LOW) SubscriptionCard.jsx PlanCard uses same 'plan-pro' testid for BOTH coach-pro and parent-pro rendering. Selector `[data-testid='plan-parent_pro-select']` doesn't exist. Consider renaming parent's PlanCard testid to 'plan-parent-pro' for disambiguation in tests and analytics."
+  ],
+  "critical_code_review_comments": [
+    "SubscriptionCard.jsx: parent's Pro plan uses testid `plan-pro` (same as coach). Consider distinct testids for role-specific plans; would also match the JSON catalog key 'parent_pro'.",
+    "server.py POST /subscription/subscribe accepts body.athletes_purchased for coach Pro but does NOT enforce `>= BASE_ATHLETES_INCLUDED` at subscribe time — it silently clamps up with max(). Consider mirroring the ChangeAthletesIn validation and returning 422 for the same input consistency.",
+    "server.py POST /subscription/cancel: only 400s when plan == 'free' — a coach on Pro who was already cancelled would still return 200 and re-cancel. Idempotent but could lose the original cancelled_at. Consider guarding on status == 'cancelled'.",
+    "server.py catalog block: coach_pro price/currency come from compute_pro_price(country, sub.athletes_purchased) — but sub for a free-coach may have athletes_purchased=5, feeding max(BASE=25, 5)=25 (OK because of Field default). Verify UX shows the Pro slider recalculating in UI correctly (it does).",
+    "server.py cancel_subscription: sub['status']='cancelled' but does not set 'renews_at' — spec says renews_at retained. Since the field is not overwritten, it IS retained (verified in test). Good.",
+    "useSEO.js JSON-LD update on nav: confirmed working via distinct textContent between Home and Features. Good.",
+    "Marketing: Home features grid: previous md:grid-cols-3 → md:grid-cols-2 lg:grid-cols-3. Verify no lg:col-span-* stragglers on first tile (visual check passed).",
+    "Pricing page has NO keywords meta tag — inconsistent with Home/Features. Small SEO gap."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_wave8.py",
+    "/app/test_reports/iteration_10.json",
+    "/app/test_reports/pytest/wave8_results.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (16/16 wave8 pytest cases)",
+    "frontend": "100% — coach full flow (upgrade → 60 → 40 → cancel → reactivate → cleanup), parent full flow (subscribe parent_pro → cancel → reactivate), athlete + academy correctly HIDDEN, stranger view of coach correctly HIDDEN, home + features SEO all pass (15 feature cards, 10 sports, 10 sport-detail, 10 cross-feature, JSON-LD nav-update). The only mismatch is a cosmetic slug difference on sport-card / sport-detail testids (double/triple hyphens from slash & space in sport names)."
+  },
+  "test_credentials": "See /app/memory/test_credentials.md — Coach admin@caamp.app/Admin123!, Athlete athlete@caamp.app/Athlete123!, Parent parent@caamp.app/Parent123!, Academy academy@caamp.app/Academy123!.",
+  "seed_data_creation": "During tests coach & parent were repeatedly subscribed to Pro / parent_pro then cancelled. Final state reset: both back to plan='free' status='active' via /api/subscription/subscribe {plan:'free'} (verified via curl).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wave 8 is GREEN on backend (16/16) and frontend flows for all four roles. Two small mismatches to be aware of when writing new Playwright: (1) parent's Pro plan card testid is `plan-pro-select` NOT `plan-parent_pro-select` — same testid across roles; (2) sport-card / sport-detail testids use raw slugified sport name with un-collapsed hyphens e.g. `sport-card-football---soccer`, `sport-detail-athletics--track---field-`, `sport-card-hockey--field---ice-`. Frontend auth token key is `caamp_token` (localStorage). For playwright dialogs, page.on('dialog', lambda d: d.accept()) before subscription-cancel. Backend uses `token` (not access_token) in login response body.",
+  "rca of the issue": "N/A — no critical bugs found. Only cosmetic slug/testid mismatches between spec and impl (documented above)."
+}

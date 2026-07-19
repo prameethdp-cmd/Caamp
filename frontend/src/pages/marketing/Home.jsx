@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { useEffect } from "react";
 import MarketingNav from "@/components/MarketingNav";
 import MarketingFooter from "@/components/MarketingFooter";
+import useSEO from "@/hooks/useSEO";
 import {
   ClipboardList,
   Trophy,
@@ -13,6 +13,17 @@ import {
   Bell,
   Globe2,
   ShieldCheck,
+  LineChart,
+  Search,
+  MapPin,
+  Moon,
+  CalendarClock,
+  MessageSquare,
+  Instagram,
+  Lock,
+  Award,
+  Volleyball,
+  Dumbbell,
 } from "lucide-react";
 
 const HERO_IMG =
@@ -53,18 +64,144 @@ const roles = [
 ];
 
 const features = [
-  { icon: Zap, title: "One-tap attendance", body: "Mark 20 athletes present in a single sweep, or one at a time." },
-  { icon: Trophy, title: "Real scoring templates", body: "Purpose-built templates cover every major sport." },
-  { icon: Users, title: "Assistant coaches", body: "Delegate whole teams or individual athletes — visibility flows back to you." },
-  { icon: Bell, title: "Live tournament alerts", body: "Follow athletes and get pinned reminders 30, 5 and 0 minutes before start." },
-  { icon: Globe2, title: "Local pricing everywhere", body: "Prices set in your currency, with VAT / GST handled by Paddle at checkout." },
-  { icon: ShieldCheck, title: "Safe for young athletes", body: "In-app parental approval keeps minors protected without heavy third-party workflows." },
+  { icon: Zap, title: "One-tap attendance", body: "Mark 20 athletes present in a single sweep, or one at a time. Sync across devices instantly." },
+  { icon: Trophy, title: "Sport-specific tournaments", body: "Score cricket by runs & wickets, football by goals & assists, basketball by points — with sport-aware modals and demo data seeded per sport." },
+  { icon: LineChart, title: "Leaderboards Team → National", body: "Filter by sport, age band and location. Rank by matches won, real sport stats and CAAMP points." },
+  { icon: Users, title: "Assistant coaches", body: "Delegate whole teams or individual athletes — visibility flows back to you with a verify-history queue." },
+  { icon: Bell, title: "Push notifications with VAPID", body: "Follow athletes and get pinned reminders 30, 5 and 0 minutes before start. Per-channel toggles (practice, tasks, tournaments, fees)." },
+  { icon: Globe2, title: "Local pricing in 13 countries", body: "Prices set in your currency, with VAT / GST handled by Paddle at checkout. USD, GBP, EUR, INR, AUD, CAD, SGD, AED, JPY, BRL, MXN, ZAR, NZD." },
+  { icon: ShieldCheck, title: "Safe for young athletes", body: "In-app parental approval keeps minors protected. COPPA / GDPR-K third-party verification wires in at go-live." },
+  { icon: Search, title: "Global user search", body: "Bottom-center search FAB from any dashboard: find coaches, athletes, parents or academies by name, city or email. Filter by role." },
+  { icon: MapPin, title: "Get-directions link", body: "Coaches and academies attach a Google Maps link. Any user — parent, athlete, visiting coach — taps to navigate." },
+  { icon: Instagram, title: "Instagram, Facebook & YouTube", body: "Only these three networks on every profile — validated server-side, ready for share-back campaigns." },
+  { icon: Moon, title: "Day & night mode", body: "Persistent light/dark theme across the entire app. Respects your system preference on first load — no flash on refresh." },
+  { icon: Lock, title: "Privacy on every profile", body: "Master public/private toggle plus 8 per-field switches (bio, DOB, blood group, city, followers, schedule, history, contact)." },
+  { icon: CalendarClock, title: "Practice + tournament calendar", body: "Every athlete profile shows upcoming sessions, RSVP status and a full verified history side by side." },
+  { icon: MessageSquare, title: "Fees, tasks & coach messages", body: "Assign fees with due dates, send tasks with photo feedback, and message parents when attendance dips." },
+  { icon: Award, title: "Verify history + referral tracking", body: "Coach-signed match results plus indexed referral codes so growth is measurable from day one." },
+];
+
+const SPORTS = [
+  {
+    name: "Cricket",
+    icon: Volleyball,
+    stats: "Runs · Wickets · Overs · Duckworth-Lewis-ready",
+    features: [
+      "Batting & bowling stat lines per innings",
+      "Per-athlete strike rate & economy over time",
+      "Multi-format templates (T20 / ODI / Test)",
+    ],
+  },
+  {
+    name: "Football / Soccer",
+    icon: Trophy,
+    stats: "Goals (regulation) · Penalty shootouts · Assists · Yellow / Red cards",
+    features: [
+      "Match reports with goal + assist attribution",
+      "League table with goal difference tie-breaker",
+      "Youth position tagging (LW / ST / CB / GK …)",
+    ],
+  },
+  {
+    name: "Basketball",
+    icon: Trophy,
+    stats: "Points · Rebounds · Assists · Steals · Blocks",
+    features: [
+      "Per-quarter scoring + shot chart notes",
+      "Bench rotation reminders",
+      "Season leaderboards by MPG / PPG / EFF",
+    ],
+  },
+  {
+    name: "Athletics (Track & Field)",
+    icon: Award,
+    stats: "Time · Distance · Laps · Personal best flag",
+    features: [
+      "Sprint / distance / field event splits",
+      "PB alerts with historical comparison",
+      "Meet-day roster & lane assignments",
+    ],
+  },
+  {
+    name: "Swimming",
+    icon: Award,
+    stats: "Finish time · Stroke · Lap splits",
+    features: [
+      "Freestyle / backstroke / breaststroke / butterfly",
+      "Relay leg tracking",
+      "Age-band national qualifying standards",
+    ],
+  },
+  {
+    name: "Tennis",
+    icon: Dumbbell,
+    stats: "Sets won / lost · Aces · Break points",
+    features: [
+      "Best-of-3 / best-of-5 templates",
+      "Head-to-head history within academy",
+      "Court booking hooks",
+    ],
+  },
+  {
+    name: "Badminton",
+    icon: Dumbbell,
+    stats: "Sets won / lost · Rally length · Smashes",
+    features: [
+      "Singles / doubles templates",
+      "Draw builder for club tournaments",
+    ],
+  },
+  {
+    name: "Hockey (Field & Ice)",
+    icon: Trophy,
+    stats: "Goals · Assists · Short-corner conversions",
+    features: [
+      "Card discipline tracking",
+      "Sub rotation reminders",
+      "Team-attack heatmap notes",
+    ],
+  },
+  {
+    name: "Volleyball",
+    icon: Volleyball,
+    stats: "Match score · Aces · Digs · Blocks",
+    features: [
+      "6-position rotation logging",
+      "Set-by-set scoring template",
+    ],
+  },
+  {
+    name: "Rugby",
+    icon: Trophy,
+    stats: "Tries · Conversions · Penalty kicks",
+    features: [
+      "Front / back-row position tracking",
+      "Card / injury log",
+    ],
+  },
 ];
 
 export default function Home() {
-  useEffect(() => {
-    document.title = "CAAMP — Sports Team OS for coaches, athletes, parents & academies";
-  }, []);
+  useSEO({
+    title: "CAAMP — Sports Team OS for coaches, athletes, parents & academies",
+    description: "CAAMP is an installable PWA for cricket, football, basketball, athletics, swimming, tennis, badminton, hockey, volleyball & rugby teams. One-tap attendance, sport-specific tournament scoring, national leaderboards, push notifications and parental consent for minors — free for athletes, forever.",
+    keywords: "sports team app, coach app, cricket scoring app, football team management, basketball leaderboard, sports academy software, sports team OS, PWA sports, tournament scoring, athlete attendance, sports parent app, sports coach dashboard, sports team management PWA, sports app for coaches",
+    path: "/",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "CAAMP",
+      "operatingSystem": "Web, iOS, Android (PWA)",
+      "applicationCategory": "SportsApplication",
+      "offers": [
+        { "@type": "Offer", "name": "Athlete", "price": "0", "priceCurrency": "USD" },
+        { "@type": "Offer", "name": "Coach Free", "price": "0", "priceCurrency": "USD" },
+        { "@type": "Offer", "name": "Coach Pro", "price": "49.99", "priceCurrency": "USD" },
+        { "@type": "Offer", "name": "Parent Pro", "price": "4.99", "priceCurrency": "USD" },
+      ],
+      "description": "Sports team management PWA for coaches, athletes, parents and academies with sport-specific scoring for cricket, football, basketball, tennis, athletics, swimming and more.",
+    },
+  });
 
   return (
     <div className="min-h-screen bg-[#F4F0E6] text-[#1A2530]">
@@ -184,11 +321,11 @@ export default function Home() {
               Every tile does real work.
             </h2>
           </div>
-          <div className="mt-14 grid gap-5 md:grid-cols-3">
+          <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {features.map((f, i) => (
               <div
                 key={f.title}
-                className={`tile p-6 ${i === 0 ? "md:col-span-2 bg-[#2E7D6B] text-white" : "bg-white"}`}
+                className={`tile p-6 ${i === 0 ? "bg-[#2E7D6B] text-white" : "bg-white"}`}
                 data-testid={`feature-card-${i}`}
               >
                 <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
@@ -204,6 +341,50 @@ export default function Home() {
               See every feature <ArrowRight size={18} />
             </Link>
           </div>
+        </div>
+      </section>
+
+      {/* SPORTS SUPPORTED */}
+      <section className="border-b border-[#E1D9C6] bg-[#F4F0E6] py-24" id="sports">
+        <div className="container-app">
+          <div className="max-w-3xl">
+            <p className="chip">Sports we support</p>
+            <h2 className="mt-4 font-display text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+              10 sports. Real scoring for each.
+            </h2>
+            <p className="mt-6 max-w-2xl font-body text-lg text-[#4B5866]">
+              Generic apps score everything as &ldquo;points.&rdquo; CAAMP records the metrics that actually matter for
+              each sport — so leaderboards, verify history and parent reports look like the sport your kid plays,
+              not a spreadsheet.
+            </p>
+          </div>
+          <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {SPORTS.map((s, i) => (
+              <article
+                key={s.name}
+                className={`tile p-6 ${i === 0 ? "bg-[#2E7D6B] text-white lg:col-span-1" : "bg-white"}`}
+                data-testid={`sport-card-${s.name.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+              >
+                <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
+                  <s.icon size={22} strokeWidth={2.25} />
+                </div>
+                <h3 className="mt-5 font-head text-xl">{s.name}</h3>
+                <p className={`mt-1 font-mono text-xs uppercase tracking-widest ${i === 0 ? "text-white/85" : "text-[#4B5866]"}`}>{s.stats}</p>
+                <ul className="mt-4 space-y-2">
+                  {s.features.map((f) => (
+                    <li key={f} className={`flex items-start gap-2 font-body text-sm ${i === 0 ? "text-white/90" : "text-[#1A2530]"}`}>
+                      <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${i === 0 ? "bg-white" : "bg-[#2E7D6B]"}`} /> {f}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <p className="mt-10 max-w-2xl font-body text-sm text-[#4B5866]">
+            Coaching a sport we haven&apos;t listed?{" "}
+            <Link to="/register" className="font-bold text-[#2E7D6B]">Register a coach account</Link>{" "}
+            — the generic <span className="font-mono">single_score</span> template plus custom fields cover almost anything.
+          </p>
         </div>
       </section>
 
