@@ -5,6 +5,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 import os
+import re
 import logging
 import secrets
 import string
@@ -945,9 +946,10 @@ async def search_users(q: str = "", role: Optional[str] = None, viewer: dict = D
     private profiles still show name/role/avatar so viewers know they exist."""
     if len(q.strip()) < 2:
         return []
+    safe_q = re.escape(q.strip())
     query: dict = {"$or": [
-        {"name": {"$regex": q, "$options": "i"}},
-        {"email": {"$regex": q, "$options": "i"}},
+        {"name": {"$regex": safe_q, "$options": "i"}},
+        {"email": {"$regex": safe_q, "$options": "i"}},
     ]}
     if role and role in {"coach", "athlete", "parent", "academy_owner"}:
         query["role"] = role
@@ -2530,7 +2532,10 @@ class FollowIn(BaseModel):
 async def follow_athlete(body: FollowIn, user: dict = Depends(get_current_user)):
     if body.athlete_id == str(user["_id"]):
         raise HTTPException(status_code=400, detail="Cannot follow yourself")
-    target = await db.users.find_one({"_id": ObjectId(body.athlete_id), "role": "athlete"})
+    try:
+        target = await db.users.find_one({"_id": ObjectId(body.athlete_id), "role": "athlete"})
+    except Exception:
+        raise HTTPException(status_code=404, detail="Athlete not found")
     if not target:
         raise HTTPException(status_code=404, detail="Athlete not found")
     await db.follows.update_one(
