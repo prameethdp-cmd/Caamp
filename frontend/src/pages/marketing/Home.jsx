@@ -327,14 +327,14 @@ export default function Home() {
             {features.map((f, i) => (
               <div
                 key={f.title}
-                className={`tile p-6 ${i === 0 ? "bg-[#2E7D6B] text-white" : "bg-white"}`}
+                className="tile bg-white p-6"
                 data-testid={`feature-card-${i}`}
               >
-                <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
+                <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#DDEEE9] text-[#2E7D6B]">
                   <f.icon size={22} strokeWidth={2.25} />
                 </div>
                 <h3 className="mt-5 font-head text-xl">{f.title}</h3>
-                <p className={`mt-2 font-body text-sm ${i === 0 ? "text-white/85" : "text-[#4B5866]"}`}>{f.body}</p>
+                <p className="mt-2 font-body text-sm text-[#4B5866]">{f.body}</p>
               </div>
             ))}
           </div>
@@ -364,18 +364,18 @@ export default function Home() {
             {SPORTS.map((s, i) => (
               <article
                 key={s.name}
-                className={`tile p-6 ${i === 0 ? "bg-[#2E7D6B] text-white lg:col-span-1" : "bg-white"}`}
+                className="tile bg-white p-6"
                 data-testid={`sport-card-${slugify(s.name)}`}
               >
-                <div className={`grid h-11 w-11 place-items-center rounded-xl ${i === 0 ? "bg-white/15 text-white" : "bg-[#DDEEE9] text-[#2E7D6B]"}`}>
+                <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#DDEEE9] text-[#2E7D6B]">
                   <s.icon size={22} strokeWidth={2.25} />
                 </div>
                 <h3 className="mt-5 font-head text-xl">{s.name}</h3>
-                <p className={`mt-1 font-mono text-xs uppercase tracking-widest ${i === 0 ? "text-white/85" : "text-[#4B5866]"}`}>{s.stats}</p>
+                <p className="mt-1 font-mono text-xs uppercase tracking-widest text-[#4B5866]">{s.stats}</p>
                 <ul className="mt-4 space-y-2">
                   {s.features.map((f) => (
-                    <li key={f} className={`flex items-start gap-2 font-body text-sm ${i === 0 ? "text-white/90" : "text-[#1A2530]"}`}>
-                      <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${i === 0 ? "bg-white" : "bg-[#2E7D6B]"}`} /> {f}
+                    <li key={f} className="flex items-start gap-2 font-body text-sm text-[#1A2530]">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2E7D6B]" /> {f}
                     </li>
                   ))}
                 </ul>

@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 const tiles = [
-  { key: "teams", label: "Teams", icon: Users, color: "bg-[#2E7D6B] text-white", to: "/app/coach/teams", info: "Create teams, share joining codes and manage them here." },
+  { key: "teams", label: "Teams", icon: Users, color: "bg-white", to: "/app/coach/teams", info: "Create teams, share joining codes and manage them here." },
   { key: "attendance", label: "Attendance", icon: CalendarCheck2, color: "bg-white", to: "/app/coach/attendance", info: "Mark athletes present/late/absent/excused once practice starts." },
   { key: "roster", label: "Roster", icon: ListChecks, color: "bg-white", to: "/app/coach/roster", info: "Every athlete on the team with photo, name and attendance %." },
   { key: "tasks", label: "Tasks", icon: ClipboardList, color: "bg-white", to: "/app/coach/tasks", info: "Assign small tasks to one or many athletes, then grade with feedback." },
