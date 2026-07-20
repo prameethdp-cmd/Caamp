@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
 import DemoBanner from "@/components/DemoBanner";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function Login() {
   const { login } = useAuth();
@@ -50,7 +51,7 @@ export default function Login() {
             </label>
             <label className="block">
               <span className="font-head text-xs font-bold uppercase tracking-widest text-[#4B5866]">Password</span>
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="login-password" className="input-field mt-1" />
+              <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="login-password" toggleTestId="login-password-toggle" className="input-field mt-1" />
             </label>
             <button type="submit" disabled={busy} data-testid="login-submit" className="btn-primary w-full">
               {busy ? "Signing in…" : "Sign in"}

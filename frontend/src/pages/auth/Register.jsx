@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ClipboardList, Trophy, Baby, School, Info } from "lucide-react";
 import { startEmergentGoogleLogin } from "@/pages/auth/AuthCallback";
 import DemoBanner from "@/components/DemoBanner";
+import PasswordInput from "@/components/PasswordInput";
 
 const ROLES = [
   { key: "coach", label: "Coach", icon: ClipboardList, blurb: "I run one or more teams" },
@@ -140,7 +141,7 @@ export default function Register() {
             </label>
             <label className="block">
               <span className="font-head text-xs font-bold uppercase tracking-widest text-[#4B5866]">Password</span>
-              <input required type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="register-password" className="input-field mt-1" />
+              <PasswordInput required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="register-password" toggleTestId="register-password-toggle" className="input-field mt-1" />
               <span className="mt-1 block font-body text-xs text-[#4B5866]">Minimum 6 characters.</span>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -179,7 +180,7 @@ export default function Register() {
                 </label>
                 <label className="block">
                   <span className="font-head text-xs font-bold uppercase tracking-widest text-[#4B5866]">Parent password</span>
-                  <input required type="password" minLength={6} value={parentPassword} onChange={(e) => setParentPassword(e.target.value)} data-testid="register-parent-password" className="input-field mt-1" />
+                  <PasswordInput required minLength={6} value={parentPassword} onChange={(e) => setParentPassword(e.target.value)} data-testid="register-parent-password" toggleTestId="register-parent-password-toggle" className="input-field mt-1" />
                 </label>
               </div>
             )}
