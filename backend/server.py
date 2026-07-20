@@ -1298,6 +1298,195 @@ class ParentConnectRequest(BaseModel):
     child_email: EmailStr
 
 
+# =====================
+# Athlete progress dashboard — attendance %, tournaments per month,
+# sport-specific stat trends (runs, wickets, goals, assists, points)
+# =====================
+
+
+@api.get("/athlete/progress")
+async def athlete_progress(
+    athlete_id: Optional[str] = None,
+    months: int = 6,
+    viewer: dict = Depends(get_current_user),
+):
+    """Return an aggregated progress view for an athlete.
+
+    - Own account: no `athlete_id` needed.
+    - Coach of the athlete: may pass `athlete_id` explicitly.
+    Anyone else → 403.
+    Private profiles → 403 for non-owner/non-coach.
+    """
+    target_id = athlete_id or str(viewer["_id"])
+    try:
+        target = await db.users.find_one({"_id": ObjectId(target_id)})
+    except Exception:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    if not target or target.get("role") != "athlete":
+        raise HTTPException(status_code=404, detail="Athlete not found")
+
+    is_owner = str(target["_id"]) == str(viewer["_id"])
+    is_coach = False
+    if not is_owner and viewer.get("role") == "coach":
+        is_coach = await _coach_of_athlete(str(viewer["_id"]), target_id)
+    if not is_owner and not is_coach:
+        raise HTTPException(status_code=403, detail="Progress dashboard is private")
+
+    months = max(1, min(months, 24))
+    now = datetime.now(timezone.utc)
+    # first day of the earliest bucket, UTC
+    start = (now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+             - timedelta(days=32 * (months - 1)))
+    start = start.replace(day=1)
+
+    # Build the ordered month buckets
+    def month_key(d: datetime) -> str:
+        return d.strftime("%Y-%m")
+
+    buckets: list = []
+    cursor = start
+    while cursor <= now:
+        buckets.append(month_key(cursor))
+        year = cursor.year + (1 if cursor.month == 12 else 0)
+        month = 1 if cursor.month == 12 else cursor.month + 1
+        cursor = cursor.replace(year=year, month=month)
+    order = {m: i for i, m in enumerate(buckets)}
+    empty = {m: 0 for m in buckets}
+
+    def _ensure_utc(d):
+        if isinstance(d, datetime) and d.tzinfo is None:
+            return d.replace(tzinfo=timezone.utc)
+        return d
+
+    # ---- Attendance per month
+    team_ids: list = []
+    async for tm in db.team_members.find({"athlete_id": target_id}):
+        team_ids.append(tm["team_id"])
+
+    present_by_month = dict(empty)
+    total_by_month = dict(empty)
+    if team_ids:
+        # Attendance rows joined with session dates
+        async for att in db.attendance.find({"athlete_id": target_id}):
+            sess_id = att.get("session_id")
+            if not sess_id:
+                continue
+            try:
+                sess = await db.sessions.find_one({"_id": ObjectId(sess_id)})
+            except Exception:
+                sess = None
+            if not sess:
+                continue
+            when = _ensure_utc(sess.get("scheduled_at") or sess.get("date"))
+            if not isinstance(when, datetime):
+                continue
+            if when < start or when > now:
+                continue
+            mk = month_key(when)
+            if mk not in total_by_month:
+                continue
+            total_by_month[mk] += 1
+            if att.get("status") == "present":
+                present_by_month[mk] += 1
+
+    attendance_trend = [
+        {
+            "month": m,
+            "present": present_by_month.get(m, 0),
+            "total": total_by_month.get(m, 0),
+            "pct": round((present_by_month.get(m, 0) / total_by_month[m]) * 100) if total_by_month.get(m) else 0,
+        }
+        for m in buckets
+    ]
+    grand_total = sum(total_by_month.values())
+    grand_present = sum(present_by_month.values())
+    overall_pct = round((grand_present / grand_total) * 100) if grand_total else 0
+
+    # ---- Tournaments per month + sport-specific stat trends
+    tournaments_by_month = dict(empty)
+    stat_trends: dict = {
+        "runs": dict(empty), "wickets": dict(empty),
+        "goals": dict(empty), "assists": dict(empty),
+        "points_scored": dict(empty),
+    }
+    matches_played = 0
+    matches_won = 0
+    async for r in db.tournament_results.find({"athlete_id": target_id}):
+        try:
+            tour = await db.tournaments.find_one({"_id": ObjectId(r["tournament_id"])})
+        except Exception:
+            continue
+        if not tour:
+            continue
+        when = _ensure_utc(tour.get("start_date"))
+        if not isinstance(when, datetime):
+            continue
+        if when < start or when > now:
+            continue
+        mk = month_key(when)
+        if mk not in tournaments_by_month:
+            continue
+        tournaments_by_month[mk] += 1
+        matches_played += 1
+        if (r.get("placement") or 999) == 1:
+            matches_won += 1
+
+        sc = r.get("score") or {}
+        tsport = tour.get("sport") or ""
+        tmpl = tour.get("scoring_template") or ""
+        if tsport == "Cricket" or tmpl == "wickets_runs":
+            stat_trends["runs"][mk] += int(sc.get("runs") or 0)
+            stat_trends["wickets"][mk] += int(sc.get("wickets") or 0)
+        elif tsport == "Football" or tmpl == "goals_pens":
+            stat_trends["goals"][mk] += int(sc.get("goals_regular") or 0) + int(sc.get("goals_penalties") or 0)
+            stat_trends["assists"][mk] += int(sc.get("assists") or 0)
+        elif tsport == "Basketball":
+            stat_trends["points_scored"][mk] += int(sc.get("score") or sc.get("points") or 0)
+        else:
+            stat_trends["points_scored"][mk] += int(sc.get("score") or sc.get("points") or 0)
+
+    tournaments_trend = [
+        {"month": m, "count": tournaments_by_month.get(m, 0)} for m in buckets
+    ]
+
+    # Which stat trends are non-zero anywhere — only expose those
+    trend_series = []
+    for key, label in [("runs", "Runs"), ("wickets", "Wickets"), ("goals", "Goals"), ("assists", "Assists"), ("points_scored", "Points")]:
+        vals = stat_trends[key]
+        if any(vals[m] > 0 for m in buckets):
+            trend_series.append({
+                "key": key,
+                "label": label,
+                "points": [{"month": m, "value": vals[m]} for m in buckets],
+                "total": sum(vals[m] for m in buckets),
+            })
+
+    # Personal best & latest for each series (over the returned window)
+    for s in trend_series:
+        vs = [p["value"] for p in s["points"]]
+        s["best"] = max(vs) if vs else 0
+        s["latest"] = vs[-1] if vs else 0
+
+    return {
+        "athlete_id": target_id,
+        "athlete_name": target.get("name"),
+        "months": months,
+        "buckets": buckets,
+        "attendance": {
+            "overall_pct": overall_pct,
+            "grand_present": grand_present,
+            "grand_total": grand_total,
+            "trend": attendance_trend,
+        },
+        "tournaments": {
+            "matches_played": matches_played,
+            "matches_won": matches_won,
+            "trend": tournaments_trend,
+        },
+        "stat_series": trend_series,
+    }
+
+
 @api.post("/parent/request-connection")
 async def request_connection(body: ParentConnectRequest, user: dict = Depends(require_role("parent"))):
     email = body.child_email.lower().strip()

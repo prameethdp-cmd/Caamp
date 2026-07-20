@@ -26,8 +26,6 @@ import {
   Dumbbell,
 } from "lucide-react";
 
-const HERO_IMG =
-  "https://images.unsplash.com/photo-1546717003-caee5f93a9db?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwyfHxjb2FjaCUyMHNwb3J0cyUyMGZpZWxkfGVufDB8fHx8MTc4MzAwODMyOHww&ixlib=rb-4.1.0&q=85";
 const ATHLETE_IMG =
   "https://images.unsplash.com/photo-1526676317768-d9b14f15615a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxhdGhsZXRlJTIwdHJhaW5pbmclMjBzcHJpbnRpbmd8ZW58MHx8fHwxNzgyNzEwNDU1fDA&ixlib=rb-4.1.0&q=85";
 const STADIUM_IMG = "https://images.pexels.com/photos/14658685/pexels-photo-14658685.jpeg";
@@ -210,11 +208,7 @@ export default function Home() {
       <MarketingNav />
 
       {/* HERO */}
-      <section className="relative overflow-hidden border-b border-[#E1D9C6]">
-        <div className="grain absolute inset-0">
-          <img src={HERO_IMG} alt="Aerial view of a green sports field" className="h-full w-full object-cover opacity-25" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F4F0E6]/70 via-[#F4F0E6]/85 to-[#F4F0E6]" />
-        </div>
+      <section className="relative overflow-hidden border-b border-[#E1D9C6] bg-[#F4F0E6]">
         <div className="container-app relative py-20 md:py-32">
           <div className="max-w-4xl">
             <div className="chip mb-6">

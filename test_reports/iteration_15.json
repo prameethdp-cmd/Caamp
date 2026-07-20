@@ -1,0 +1,50 @@
+{
+  "summary": "Wave 15 tested: hero image removal from marketing home and athlete progress dashboard (backend + frontend). All 6 backend tests pass. Frontend verification confirms progress-card, 4 KPI tiles, both charts (svg rendered), all 5 stat trends, range switcher, and non-athlete access restriction all working. Hero image successfully removed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/athlete/progress", "issue": "Number of buckets returned is months+1 (7 for months=6, 13 for months=12). Review request text said 'buckets(length=6 by default)' but implementation returns 7. The months=12 -> 13 spec is consistent with N+1 pattern, so this is likely intended. Consider updating docs to reflect months+1 buckets."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Athlete /app dashboard", "issues": ["ProgressCard is placed BELOW the Tasks card and NOT immediately above the RSVP session buttons as described in review. Progress card y-position ~1100 while RSVP buttons appear later in the page. Order in DOM: Hero -> Join Team + Teams -> Tasks -> Progress -> (RSVP session tiles further below). This may not match the intent of 'immediately above the RSVP card'. If layout is intentional, ignore; otherwise reorder in AthleteDashboard.jsx.", "Recharts emits multiple width(-1)/height(-1) console warnings on initial paint before ResponsiveContainer stabilises. Non-blocking but noisy."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_wave15.py",
+    "/app/test_reports/pytest/wave15_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: verify placement of <ProgressCard /> in AthleteDashboard.jsx — currently renders below Tasks card, not immediately above RSVP session buttons as stated in the spec.",
+    "OPTIONAL: doc the months+1 buckets convention (7 for 6m, 13 for 12m) or align to spec by returning exactly `months` buckets.",
+    "OPTIONAL: silence Recharts width(-1)/height(-1) console warnings by giving the ResponsiveContainer parent a min height."
+  ],
+  "critical_code_review_comments": [
+    "ProgressCard uses api client from @/lib/api — good, no hardcoded URLs.",
+    "Backend endpoint enforces coach-of-athlete auth correctly (coach for other athlete -> 403/404, parent without athlete_id -> 404, unauthenticated -> 401).",
+    "Sport stat keys 'runs','wickets','goals','assists','points_scored' are all returned as expected from seed data.",
+    "Attendance overall_pct correctly bounded 0..100.",
+    "Recharts ResponsiveContainer parent uses fixed height (h-40 / h-24) which is fine — width warnings appear only briefly on first paint."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_wave15.py (NEW)"
+  ],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% for all P0 assertions"},
+  "test_credentials": "Loaded from /app/memory/test_credentials.md — all 4 accounts (coach/athlete/parent/academy) logged in successfully.",
+  "seed_data_creation": "None — used existing demo seed. Athlete has 100% attendance (4/4), 5 matches, 4 wins, and 5 sport stat series (runs=78 peak).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Wave 15 verified. Progress endpoint at GET /api/athlete/progress works; frontend ProgressCard renders with 4 KPI tiles + 2 charts + 5 stat sub-cards on athlete dashboard. Range switcher updates 'Last N months' caption. Hero <img> removed from marketing / homepage. Non-athlete roles (parent/academy) do not see progress-card. Only ambiguity: placement of progress-card in AthleteDashboard is below Tasks (not immediately above RSVP buttons).",
+  "verification_evidence": {
+    "hero_img_count_home": 0,
+    "athlete_progress_kpi_values": {"attendance": "100% (4/4 sessions)", "matches": "5 (4 won)", "win_rate": "80%", "best_stat": "78 runs peak"},
+    "range_12_caption": "LAST 12 MONTHS · DEMO ATHLETE",
+    "parent_progress_card_count": 0,
+    "academy_progress_card_count": 0,
+    "backend_buckets_months6": 7,
+    "backend_buckets_months12": 13
+  }
+}

@@ -9,6 +9,7 @@ import { Flame, ListChecks, Users, Trophy, Baby, Check, X } from "lucide-react";
 import UpcomingRSVPCard from "@/pages/app/athlete/UpcomingRSVPCard";
 import FollowsCard from "@/pages/app/athlete/FollowsCard";
 import TournamentHistoryCard from "@/pages/app/athlete/TournamentHistoryCard";
+import ProgressCard from "@/pages/app/athlete/ProgressCard";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export default function AthleteDashboard() {
@@ -244,6 +245,11 @@ export default function AthleteDashboard() {
           <p className="mt-3 font-body text-sm text-black/70">
             Coach-assigned tasks appear here with feedback.
           </p>
+        </div>
+
+        {/* Progress dashboard */}
+        <div className="mt-6">
+          <ProgressCard defaultMonths={6} />
         </div>
 
         {/* RSVP upcoming */}
