@@ -7,6 +7,12 @@
 
 Backend `16/16` Wave-8 pytest pass. Frontend Playwright green for all four roles (coach full upgrade/downgrade/cancel/reactivate flow, parent subscribe/cancel/reactivate, athlete & academy correctly hidden, stranger view redaction).
 
+## What just shipped (Wave 7 — Feb 2026)
+- **Athlete privacy discoverability** — persistent `PrivacyStatusCard` on own profile (view mode, sidebar) with a one-tap `Make private / Make public` toggle plus a shortcut into the 8-toggle editor.
+- **Social links** for every user — Instagram / Facebook / YouTube only, domain-validated server-side. Colored icons render in the profile hero with `target=_blank rel="noopener noreferrer"`.
+- **Get directions** on coach + academy profiles — Google-Maps-only `maps_url` (google.com/maps, maps.app.goo.gl, goo.gl); athletes/parents cannot save a non-empty value (403), but empty-string clear works for everyone.
+- **Day / Night mode** — `ThemeToggle` visible in every dashboard's greeting row (Coach, Athlete, Parent, Academy). CSS-variable + Tailwind arbitrary-color swap, `localStorage` persistence + `prefers-color-scheme` fallback, FOUC-preventing pre-hydration script in `public/index.html`.
+
 
 - **Athlete privacy discoverability** — persistent `PrivacyStatusCard` on own profile (view mode, sidebar) with a one-tap `Make private / Make public` toggle plus a shortcut into the full 8-toggle editor. Answers "where is the setting?" without hunting through edit mode.
 - **Social links** — new fields `instagram_url`, `facebook_url`, `youtube_url` on the user model with strict domain validation (only instagram.com / facebook.com / fb.com / youtube.com / youtu.be allowed; auto-prefixes `https://`; other domains → 400). Colored icons render on every profile hero via `SocialLinks`; anchors use `target=_blank rel="noopener noreferrer"`.
