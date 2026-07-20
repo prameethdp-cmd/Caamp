@@ -1,0 +1,27 @@
+{
+  "summary": "Wave 14 verification of three UX fixes — (1) dark-mode team joining-code chip visibility, (2) profile Save button relocated from hero to sticky bottom bar, (3) slim SubscriptionCard on profile + new /app/subscription page. All 6 P0 flows PASS. Backend regression: pytest backend/tests/test_wave8.py 16/16 PASS. Admin and parent were reset back to plan='free' at end.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_wave8.py", "/app/test_reports/iteration_14.json"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SubscriptionPage.jsx: if data.catalog[freeKey]/proKey is missing (edge case for future roles), the render crashes at freePlan.label — consider a guard. Not blocking today because backend catalog always includes both keys for coach/parent.",
+    "SubscriptionPage.jsx line 71 uses `Downgraded to Free` toast when switching to free from any Pro plan — correct but could be role-specific label. Nit only.",
+    "SubscriptionCard now fires GET /subscription on every profile mount; consider hoisting into a context so /app/profile and /app/subscription share one fetch. Perf-only, not a bug."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (16/16 wave8 subscription tests)", "frontend": "100% (6/6 P0 flows)"},
+  "test_credentials": "admin@caamp.app/Admin123!, parent@caamp.app/Parent123!, athlete@caamp.app/Athlete123!, academy@caamp.app/Academy123!",
+  "seed_data_creation": "None. Both admin and parent were reset back to plan=free after tests.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Dark-mode override for `.bg-zinc-100` sits at /app/frontend/src/index.css line 90. Team joining code chips render at #22303C on #E7EEF2 text in dark mode; verified via getComputedStyle. Profile save/cancel are now inside `profile-edit-bottom-bar` (sticky), hero shows only a `profile-editing-chip` badge while editing. /app/subscription route wraps: sub-current-plan-card, sub-capacity-card (coach+paid+not-cancelled), sub-plan-picker (sub-plan-free + sub-plan-coach-pro/sub-plan-parent-pro), sub-referral-card (coach-only), sub-cancel/sub-reactivate, sub-back. Athlete/academy redirect to /app/profile via useEffect. window.confirm for cancel handled via `page.evaluate('window.confirm = () => true')`. Referral summary endpoint /api/referral/summary already returns code+link+balance+count+credit_pct.",
+  "detailed_results": {
+    "P0_dark_zinc_chip": "PASS — bg=rgb(34,48,60) color=rgb(231,238,242) in dark mode; light mode unchanged.",
+    "P0_profile_save_at_bottom": "PASS — profile-editing-chip in hero; profile-save+profile-cancel inside profile-edit-bottom-bar; save works (bio saved as 'Head coach at Sunset Rovers.'); cancel discards.",
+    "P0_slim_subscription_card": "PASS — plan label + single CTA, no slider inside; CTA navigates to /app/subscription.",
+    "P0_subscription_page_coach": "PASS — plan-picker with free+coach-pro, select coach-pro → 'Coach · Pro' + trial badge; capacity slider set to 60 recomputes price ($224.64), Upgrade capacity persists to 60; referral card shows code/count/balance + copy/share/invite; cancel → sub-reactivate visible; sub-back returns to profile.",
+    "P0_subscription_page_parent": "PASS — no referral card, no capacity card, parent-pro selectable and flips current plan.",
+    "P0_athlete_academy_redirect": "PASS — both redirected to /app/profile after loading /app/subscription."
+  }
+}

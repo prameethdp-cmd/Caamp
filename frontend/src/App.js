@@ -27,6 +27,7 @@ import PracticeMatchesTile from "@/pages/app/coach/PracticeMatchesTile";
 import VerifyHistoryTile from "@/pages/app/coach/VerifyHistoryTile";
 import SettingsTile from "@/pages/app/SettingsTile";
 import UserProfile from "@/pages/app/UserProfile";
+import SubscriptionPage from "@/pages/app/SubscriptionPage";
 import GlobalSearchFAB from "@/components/GlobalSearchFAB";
 
 function App() {
@@ -54,6 +55,7 @@ function App() {
             <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>} />
             <Route path="/app/settings" element={<RequireAuth><SettingsTile /></RequireAuth>} />
             <Route path="/app/profile" element={<RequireAuth><UserProfile /></RequireAuth>} />
+            <Route path="/app/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
             <Route path="/app/u/:userId" element={<RequireAuth><UserProfile /></RequireAuth>} />
             <Route path="/app/coach/teams" element={<RequireAuth role="coach"><TeamsTile /></RequireAuth>} />
             <Route path="/app/coach/roster" element={<RequireAuth role="coach"><RosterTile /></RequireAuth>} />

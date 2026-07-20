@@ -330,10 +330,9 @@ export default function UserProfile() {
               <div className="flex flex-wrap items-center gap-2 pt-14 sm:pt-16">
                 {isMe ? (
                   editing ? (
-                    <>
-                      <button type="button" onClick={() => { setEditing(false); load(); }} data-testid="profile-cancel" className="btn-outline text-sm">Cancel</button>
-                      <button type="button" onClick={save} disabled={saving} data-testid="profile-save" className="btn-primary text-sm"><Save size={16} /> {saving ? "Saving…" : "Save"}</button>
-                    </>
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#E58A4C] bg-[#FDF3EA] px-3 py-1.5 font-mono text-xs uppercase tracking-widest text-[#E58A4C]" data-testid="profile-editing-chip">
+                      <Save size={12} /> Editing — save at bottom
+                    </span>
                   ) : (
                     <button type="button" onClick={() => setEditing(true)} data-testid="profile-edit" className="btn-primary text-sm">Edit profile</button>
                   )
@@ -409,6 +408,25 @@ export default function UserProfile() {
                   <QuickStatsCard profile={profile} followerDisplay={followerDisplay} schedule={schedule} />
                 </>
               )}
+            </div>
+          </div>
+        )}
+
+        {isMe && editing && (
+          <div
+            className="sticky bottom-4 z-30 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#E58A4C] bg-white p-4 shadow-soft-lg"
+            data-testid="profile-edit-bottom-bar"
+          >
+            <p className="font-mono text-xs uppercase tracking-widest text-[#4B5866]">
+              You have unsaved edits. Review the sections above and hit Save.
+            </p>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { setEditing(false); load(); }} data-testid="profile-cancel" className="btn-outline text-sm">
+                Cancel
+              </button>
+              <button type="button" onClick={save} disabled={saving} data-testid="profile-save" className="btn-primary text-sm">
+                <Save size={16} /> {saving ? "Saving…" : "Save profile"}
+              </button>
             </div>
           </div>
         )}
