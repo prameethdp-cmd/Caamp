@@ -220,8 +220,8 @@ export default function Home() {
             <div className="chip mb-6">
               <span className="h-2 w-2 rounded-full bg-[#E58A4C]" /> Beta / Demo Version · Live version coming soon
             </div>
-            <h1 className="font-display text-6xl leading-[0.95] tracking-tight sm:text-7xl lg:text-[112px]">
-              The sports team OS<br />
+            <h1 className="font-display text-5xl leading-[0.98] tracking-tight sm:text-7xl lg:text-[92px]">
+              <span className="whitespace-nowrap">The sports team OS</span><br />
               built for the field.
             </h1>
             <p className="mt-8 max-w-2xl font-body text-lg text-[#4B5866] sm:text-xl">
