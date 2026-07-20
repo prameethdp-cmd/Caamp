@@ -24,6 +24,7 @@ import {
   Award,
   Volleyball,
   Dumbbell,
+  TrendingUp,
 } from "lucide-react";
 
 const ATHLETE_IMG =
@@ -65,6 +66,7 @@ const features = [
   { icon: Zap, title: "One-tap attendance", body: "Mark 20 athletes present in a single sweep, or one at a time. Sync across devices instantly." },
   { icon: Trophy, title: "Sport-specific tournaments", body: "Score cricket by runs & wickets, football by goals & assists, basketball by points — with sport-aware modals and demo data seeded per sport." },
   { icon: LineChart, title: "Leaderboards Team → National", body: "Filter by sport, age band and location. Rank by matches won, real sport stats and CAAMP points." },
+  { icon: TrendingUp, title: "Athlete progress dashboard", body: "Every athlete sees their own attendance %, matches / wins and sport-specific stat trends (runs, wickets, goals, assists, points) charted across 3, 6 or 12 months — right on the /app home screen." },
   { icon: Users, title: "Assistant coaches", body: "Delegate whole teams or individual athletes — visibility flows back to you with a verify-history queue." },
   { icon: Bell, title: "Push notifications with VAPID", body: "Follow athletes and get pinned reminders 30, 5 and 0 minutes before start. Per-channel toggles (practice, tasks, tournaments, fees)." },
   { icon: Globe2, title: "Local pricing in 13 countries", body: "Prices set in your currency, with VAT / GST handled by Paddle at checkout. USD, GBP, EUR, INR, AUD, CAD, SGD, AED, JPY, BRL, MXN, ZAR, NZD." },
@@ -184,8 +186,8 @@ const SPORTS = [
 export default function Home() {
   useSEO({
     title: "CAAMP — Sports Team OS for coaches, athletes, parents & academies",
-    description: "CAAMP is an installable PWA for cricket, football, basketball, athletics, swimming, tennis, badminton, hockey, volleyball & rugby teams. One-tap attendance, sport-specific tournament scoring, national leaderboards, push notifications and parental consent for minors — free for athletes, forever.",
-    keywords: "sports team app, coach app, cricket scoring app, football team management, basketball leaderboard, sports academy software, sports team OS, PWA sports, tournament scoring, athlete attendance, sports parent app, sports coach dashboard, sports team management PWA, sports app for coaches",
+    description: "CAAMP is an installable PWA for cricket, football, basketball, athletics, swimming, tennis, badminton, hockey, volleyball & rugby teams. One-tap attendance, sport-specific tournament scoring, national leaderboards, an athlete progress dashboard (attendance % trend + sport-specific stat gains over time), push notifications and parental consent for minors — free for athletes, forever.",
+    keywords: "sports team app, coach app, cricket scoring app, football team management, basketball leaderboard, sports academy software, sports team OS, PWA sports, tournament scoring, athlete attendance, sports parent app, sports coach dashboard, sports team management PWA, sports app for coaches, athlete progress dashboard, sport performance tracking",
     path: "/",
     jsonLd: {
       "@context": "https://schema.org",

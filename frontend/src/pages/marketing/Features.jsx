@@ -6,7 +6,7 @@ import {
   ArrowRight, ClipboardList, Trophy, Baby, School, ShieldCheck, Bell,
   Users, LineChart, Search, MapPin, Moon, Lock, Instagram, Facebook, Youtube,
   CalendarClock, MessageSquare, CircleDollarSign, Crown, MailCheck, Award,
-  Sparkles, Zap, Globe2, Star, Volleyball, Dumbbell,
+  Sparkles, Zap, Globe2, Star, Volleyball, Dumbbell, TrendingUp, Activity, BarChart3,
 } from "lucide-react";
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -22,6 +22,7 @@ const ROLES = [
       { icon: Users, title: "Multi-team roster", body: "Unlimited teams on Pro. Athletes can belong to multiple squads (U16 + Senior + Club) without duplicate accounts." },
       { icon: Trophy, title: "Sport-specific tournaments", body: "Purpose-built scoring templates: runs & wickets for cricket, goals + penalty shootouts + assists for football, points/rebounds/assists for basketball, sets for tennis, splits for athletics, and 5 more." },
       { icon: LineChart, title: "Leaderboards Team → City → State → National", body: "Filter by sport, age band and scope. Rank by matches won, sport-specific stats and CAAMP points." },
+      { icon: TrendingUp, title: "Athlete progress view", body: "Open any athlete you coach to see their progress dashboard — attendance %, matches played, wins, sport-specific stat trends over 3 / 6 / 12 months. Great for parent-teacher-style check-ins." },
       { icon: ShieldCheck, title: "Verify History queue", body: "Sign-off on athlete-submitted tournament results before they hit public leaderboards. Approve, decline or bulk-verify." },
       { icon: Award, title: "Assistant coach delegation", body: "Delegate whole teams or individual athletes. Every action is visible in your audit log." },
       { icon: MessageSquare, title: "Fees & tasks", body: "Assign fees with due dates, send tasks with photo-response requirements, and get flagged when parents haven't paid." },
@@ -37,6 +38,9 @@ const ROLES = [
     tagline: "Free forever. Track streaks, run tournaments and climb from your team all the way to the national leaderboard.",
     features: [
       { icon: CalendarClock, title: "RSVP + upcoming schedule", body: "See every practice and tournament across every team you belong to. RSVP with one tap; coach sees it instantly." },
+      { icon: TrendingUp, title: "Progress dashboard", body: "Your own performance-over-time view on the athlete home screen — attendance %, matches played, matches won, win rate and a best-stat highlight. Toggle 3, 6 or 12-month windows." },
+      { icon: Activity, title: "Attendance trend chart", body: "Month-by-month line chart of your attendance % across every team you belong to. Hover any point for the raw present-vs-total split." },
+      { icon: BarChart3, title: "Sport-specific stat trends", body: "Separate month-by-month line charts for runs & wickets (Cricket), goals & assists (Football), points (Basketball) etc. Delta badge vs last month so you can see if you're trending up." },
       { icon: Users, title: "Follows + social graph", body: "Follow other athletes to see their upcoming events and history. Follower counts + private/public profile." },
       { icon: Trophy, title: "Verified tournament history", body: "Coach-signed results with placement, sport-specific stats and a Verified badge. Never lose your medals." },
       { icon: Star, title: "Streaks & attendance %", body: "Current + best streak, attendance across every squad. Coach sees the same numbers." },
@@ -148,6 +152,7 @@ const SPORTS = [
 ];
 
 const CROSS_CUTTING = [
+  { icon: TrendingUp, title: "Progress dashboard", body: "Athletes see their own attendance % trend, matches / wins KPIs and sport-specific stat trends (runs, wickets, goals, assists, points) across 3, 6 or 12-month windows on their /app home screen. Coaches see the same view for every athlete they manage." },
   { icon: Search, title: "Global user search", body: "Bottom-center search FAB on every dashboard. Query by name / city / email. Filter by role (Coach / Athlete / Parent / Academy). Private profiles surface with a lock icon and don't leak details." },
   { icon: Lock, title: "Privacy engine", body: "Master is_private toggle + 8 per-field visibility switches (bio, DOB, blood group, city/state, contact, followers, schedule, history). Coaches-of-athletes bypass privacy so they can keep coaching." },
   { icon: Instagram, title: "Social links", body: "Instagram, Facebook and YouTube on every profile. Domain-locked (only these three) so nobody sneaks Twitter or TikTok in. Auto-prefixes https:// for you." },
@@ -163,8 +168,8 @@ const CROSS_CUTTING = [
 export default function Features() {
   useSEO({
     title: "Features — CAAMP Sports Team OS | Coach, Athlete, Parent & Academy",
-    description: "Every CAAMP feature by role and by sport: one-tap attendance, sport-specific tournaments (cricket, football, basketball, tennis, athletics, swimming, badminton, hockey, volleyball, rugby), national leaderboards, push notifications, privacy controls, day/night mode, subscriptions with cancel, and more.",
-    keywords: "CAAMP features, sports team app features, coach dashboard features, cricket scoring, football scoring, basketball leaderboard, sports academy platform, sports PWA features, athlete profile, parental consent, sports subscription",
+    description: "Every CAAMP feature by role and by sport: one-tap attendance, sport-specific tournaments (cricket, football, basketball, tennis, athletics, swimming, badminton, hockey, volleyball, rugby), national leaderboards, athlete progress dashboard with sport-specific stat trends, push notifications, privacy controls, day/night mode, subscriptions with cancel, and more.",
+    keywords: "CAAMP features, sports team app features, coach dashboard features, cricket scoring, football scoring, basketball leaderboard, sports academy platform, sports PWA features, athlete profile, athlete progress dashboard, sport performance tracking, parental consent, sports subscription",
     path: "/features",
     jsonLd: {
       "@context": "https://schema.org",
