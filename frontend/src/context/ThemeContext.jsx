@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 const ThemeContext = createContext(null);
 const STORAGE_KEY = "caamp_theme";
@@ -12,18 +13,30 @@ function detectInitialTheme() {
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(detectInitialTheme);
+  const location = useLocation();
+  const isAppRoute = location.pathname.startsWith("/app");
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") root.classList.add("dark");
-    else root.classList.remove("dark");
+    // Persist preference regardless of where the user is.
     try { window.localStorage.setItem(STORAGE_KEY, theme); } catch (e) { /* ignore */ }
   }, [theme]);
+
+  useEffect(() => {
+    // Only the authenticated /app/** shell honors dark mode. Marketing, auth and
+    // any other public pages are always rendered in light theme so branding stays
+    // consistent for first-time visitors.
+    const root = document.documentElement;
+    if (isAppRoute && theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  }, [theme, isAppRoute]);
 
   const toggle = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   return (
-    <ThemeContext.Provider value={{ theme, toggle, setTheme }}>
+    <ThemeContext.Provider value={{ theme, toggle, setTheme, isAppRoute }}>
       {children}
     </ThemeContext.Provider>
   );

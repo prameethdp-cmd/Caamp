@@ -1,0 +1,29 @@
+{
+  "summary": "Verified theme scoping bug fix. Marketing pages (/, /features, /pricing, /privacy, /terms, /login, /register) always render light even when localStorage caamp_theme=dark is pre-set. /app/** routes honor dark preference. theme-toggle inside /app works and persists. Cross-nav (app -> marketing -> app) correctly strips dark class on marketing and restores it on re-entry. FOUC pre-hydration script gates on pathname.startsWith('/app') — no dark flash on marketing reload.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ThemeContext correctly separates persistence (always) from application (only /app). Clean implementation.",
+    "FOUC gate via pathname.startsWith('/app') in index.html works as expected."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "test_credentials": "admin@caamp.app / Admin123! (login successful, /app dashboard loaded)",
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Theme scoping is stable. Marketing = light-only, /app = respects toggle+localStorage. Login flow via /login submit worked, redirects into /app dashboard. Coach 'Demo Coach' seeded profile available.",
+  "test_scenarios_executed": [
+    "P0 marketing light with caamp_theme=dark forced (7 routes) — PASS",
+    "P0 /app honors dark after login — PASS (has_dark=True)",
+    "P0 theme-toggle flips class + persists — PASS (dark->light->dark, localStorage updated)",
+    "P0 app->marketing->app cycle — PASS (marketing dark=False, /app re-entry dark=True)",
+    "P0 FOUC no dark flash on marketing reload — PASS (immediate_dark=False on domcontentloaded)"
+  ]
+}

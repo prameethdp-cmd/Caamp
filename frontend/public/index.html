@@ -36,9 +36,12 @@
         <title>CAAMP — Sports Team OS for coaches, athletes, parents & academies</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script>
-          // FOUC guard — pre-apply the saved theme before React hydrates.
+          // FOUC guard — pre-apply the saved dark theme ONLY when landing on an
+          // authenticated /app/** route. Marketing, auth and public routes always
+          // paint light so brand colours stay consistent for first-time visitors.
           (function(){
             try {
+              if (!window.location.pathname.startsWith("/app")) return;
               var t = localStorage.getItem("caamp_theme");
               if (!t) {
                 t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
